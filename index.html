@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1e293b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <title>ZipGrade Teacher Scanner</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 36px;
+    }
+    .topbar {
+      background: #1e293b;
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .topbar-title { font-size: 17px; font-weight: 700; }
+    .topbar-sub { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+
+    .wrap { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      margin-bottom: 14px;
+    }
+    h3 { margin: 0 0 10px 0; font-size: 16px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 10px 0 5px; }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      background: #fff;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 160px; }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+    button:active { transform: scale(0.99); }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    button.secondary { background: #475569; }
+    button.success { background: var(--success); }
+
+    .camera-box {
+      position: relative;
+      background: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 10px;
+      aspect-ratio: 3 / 4;
+      max-height: 440px;
+      width: 100%;
+    }
+    #cameraVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .guide-overlay {
+      position: absolute;
+      inset: 6%;
+      border: 2px dashed rgba(255, 255, 255, 0.85);
+      border-radius: 8px;
+      pointer-events: none;
+    }
+    .guide-corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border: 4px solid #38bdf8;
+    }
+    .gc-tl { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+    .gc-tr { top: -2px; right: -2px; border-left: 0; border-bottom: 0; }
+    .gc-bl { bottom: -2px; left: -2px; border-right: 0; border-top: 0; }
+    .gc-br { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+
+    #scanCanvas {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 10px;
+      background: #fff;
+      display: block;
+    }
+
+    .bubble-list {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: #f8fafc;
+      margin-top: 10px;
+    }
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-bottom: 7px;
+      gap: 8px;
+    }
+    .item-row.multi-mistake {
+      border-color: var(--danger);
+      background: #fef2f2;
+    }
+    .item-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .q-label { width: 28px; font-weight: 700; font-size: 13px; color: var(--muted); }
+    .bubble {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid #64748b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .bubble.shaded {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #fff;
+    }
+    .bubble.mistake-bubble {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    .mistake-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--danger);
+      background: #fee2e2;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .num-input {
+      width: 48px !important;
+      padding: 6px !important;
+      text-align: center;
+      font-weight: 700;
+      font-size: 14px !important;
+    }
+
+    .banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .alert {
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .alert-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .hidden { display: none !important; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">ZipGrade Mobile Checker</div>
+  <div class="topbar-sub">Self-Calibrating Blob Detector • Multi-Shade Mistake Flag</div>
+</div>
+
+<div class="wrap">
+
+  <div class="card">
+    <h3>1. Select Subject & Answer Key</h3>
+    <div class="row">
+      <div class="col">
+        <label>Subject</label>
+        <select id="subjectSelect" onchange="onSubjectChange()"></select>
+      </div>
+      <div class="col">
+        <label>Test / Answer Key</label>
+        <select id="keySelect" onchange="onKeyChange()"></select>
+      </div>
+    </div>
+    <div id="keyBanner" class="banner hidden"></div>
+
+    <div class="row">
+      <div class="col">
+        <label>Section</label>
+        <input type="text" id="sectionInput" placeholder="e.g., 11 - STEM A" oninput="updateBanner()">
+      </div>
+      <div class="col">
+        <label>Student Name</label>
+        <input type="text" id="studentNameInput" placeholder="e.g., DELA CRUZ, JUAN M.">
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="scannerCard">
+    <h3>2. Live Camera ZipGrade Scanner</h3>
+    <div class="row">
+      <button type="button" id="startCamBtn" onclick="startCamera()">Open Rear Camera</button>
+      <button type="button" class="success" id="captureScanBtn" onclick="captureAndScan()" disabled>Capture & Scan Sheet</button>
+      <button type="button" class="secondary" id="stopCamBtn" onclick="stopCamera()" disabled>Stop Camera</button>
+    </div>
+
+    <div class="camera-box">
+      <video id="cameraVideo" playsinline autoplay muted></video>
+      <div class="guide-overlay">
+        <div class="guide-corner gc-tl"></div>
+        <div class="guide-corner gc-tr"></div>
+        <div class="guide-corner gc-bl"></div>
+        <div class="guide-corner gc-br"></div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 10px; align-items: center;">
+      <div class="col">
+        <label style="margin-top:0;">Darkness Cutoff (40–180)</label>
+        <input type="number" id="darknessInput" min="40" max="180" value="105" onchange="rescanCapturedImage()">
+      </div>
+      <div class="col">
+        <div class="hint">
+          Detects dark shaded marks directly and groups them from detected blob sizes/spacing. Items with <strong>more than 1 shaded bubble</strong> are marked as a <strong>Mistake</strong>.
+        </div>
+      </div>
+    </div>
+
+    <canvas id="scanCanvas"></canvas>
+    <div id="scanStatus" class="hint"></div>
+  </div>
+
+  <div class="card" id="answersCard">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <h3 style="margin:0;">3. Verify / Edit Answers (<span id="itemCountLabel">0</span> Items)</h3>
+      <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearAllAnswers()">Clear All</button>
+    </div>
+    <div class="hint">Tap a bubble to toggle it, or type 1=A, 2=B, 3=C, 4=D, 5=E. Items with 2+ shaded bubbles are marked as a mistake.</div>
+    <div id="bubbleList" class="bubble-list"></div>
+    <button type="button" class="success" id="saveGradeBtn" style="width:100%; margin-top:12px;" onclick="submitGrade()">Check & Save Score to Google Sheets</button>
+    <div id="resultAlert" class="alert hidden"></div>
+  </div>
+
+</div>
+
+<script>
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzFDH2qeCJiKBKJgvNdAP1SzMSgoLBZGH3mscRBWfoVEWhlGmtGf051BV-MFEtqRrW_CA/exec";
+
+  const CHOICES = ["A", "B", "C", "D", "E"];
+  const NUM_TO_LETTER = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E" };
+  const LETTER_TO_NUM = { "A": "1", "B": "2", "C": "3", "D": "4", "E": "5" };
+
+  let appData = { subjects: [], keys: [] };
+  let studentAnswers = {};      // q -> "A".."E" (only when 1 bubble is shaded)
+  let mistakeItems = new Set(); // q -> marked as mistake (e.g., >1 shaded bubble)
+  let mediaStream = null;
+  let capturedImage = null;
+
+  function getColumnSizes(count) {
+    if (count === 20) return [10, 10];
+    if (count === 30) return [15, 15];
+    if (count === 40) return [20, 20];
+    if (count === 50) return [20, 20, 10];
+    if (count === 60) return [20, 20, 20];
+    if (count <= 40) {
+      const first = Math.ceil(count / 2);
+      const second = count - first;
+      return second > 0 ? [first, second] : [first];
+    }
+    const cols = [];
+    let rem = count;
+    while (rem > 0) {
+      const take = Math.min(20, rem);
+      cols.push(take);
+      rem -= take;
+    }
+    return cols;
+  }
+
+  function median(values) {
+    if (!values.length) return 0;
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function getActiveKey() {
+    const subj = document.getElementById("subjectSelect").value;
+    const testType = document.getElementById("keySelect").value;
+    return appData.keys.find(k => k.subject === subj && k.testType === testType) || null;
+  }
+
+  function updateBanner() {
+    const keyObj = getActiveKey();
+    const banner = document.getElementById("keyBanner");
+    if (!keyObj) {
+      banner.classList.add("hidden");
+      return;
+    }
+    const sec = document.getElementById("sectionInput").value.trim() || "[Section]";
+    banner.innerHTML =
+      `<strong>Key:</strong> ${keyObj.subject} — ${keyObj.testType} (${keyObj.numItems} items)<br>` +
+      `<strong>Sheet Tab:</strong> ${keyObj.subject} - ${sec} - ${keyObj.testType}`;
+    banner.classList.remove("hidden");
+  }
+
+  async function loadInitialData() {
+    try {
+      const res = await fetch(`${APPS_SCRIPT_URL}?action=init`);
+      const data = await res.json();
+      appData = {
+        subjects: data.subjects || [],
+        keys: data.keys || []
+      };
+      renderSubjectDropdown();
+    } catch (err) {
+      showAlert("Could not load subjects/keys from Google Sheets. Make sure the Web App is deployed to Anyone.", false);
+    }
+  }
+
+  function renderSubjectDropdown() {
+    const sel = document.getElementById("subjectSelect");
+    sel.innerHTML = "";
+    if (!appData.subjects.length) {
+      sel.innerHTML = `<option value="">-- No Subjects Found --</option>`;
+      onSubjectChange();
+      return;
+    }
+    appData.subjects.forEach(s => {
+      sel.innerHTML += `<option value="${s}">${s}</option>`;
+    });
+    onSubjectChange();
+  }
+
+  function onSubjectChange() {
+    const subj = document.getElementById("subjectSelect").value;
+    const keySel = document.getElementById("keySelect");
+    keySel.innerHTML = "";
+    const matching = appData.keys.filter(k => k.subject === subj);
+    if (!matching.length) {
+      keySel.innerHTML = `<option value="">-- No Answer Key for Subject --</option>`;
+      onKeyChange();
+      return;
+    }
+    matching.forEach(k => {
+      keySel.innerHTML += `<option value="${k.testType}">${k.testType} (${k.numItems} items)</option>`;
+    });
+    onKeyChange();
+  }
+
+  function onKeyChange() {
+    updateBanner();
+    const keyObj = getActiveKey();
+    studentAnswers = {};
+    mistakeItems.clear();
+    const list = document.getElementById("bubbleList");
+    list.innerHTML = "";
+    const total = keyObj ? keyObj.numItems : 0;
+    document.getElementById("itemCountLabel").innerText = total;
+
+    for (let q = 1; q <= total; q++) {
+      const bubbles = CHOICES.map(ch =>
+        `<span class="bubble" id="b_q${q}_${ch}" onclick="toggleBubble(${q}, '${ch}')">${ch}</span>`
+      ).join("");
+      list.innerHTML += `
+        <div class="item-row" id="row_q${q}">
+          <div class="item-left">
+            <span class="q-label">${q}.</span>
+            ${bubbles}
+            <span class="mistake-tag hidden" id="tag_q${q}">MISTAKE (2+ marks)</span>
+          </div>
+          <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="n_q${q}" placeholder="1-5" oninput="onNumInput(${q}, this)">
+        </div>`;
+    }
+
+    if (capturedImage) {
+      rescanCapturedImage();
+    }
+  }
+
+  function setRowState(q, shadedLetters, isMistake) {
+    const rowEl = document.getElementById(`row_q${q}`);
+    const tagEl = document.getElementById(`tag_q${q}`);
+    const inp = document.getElementById(`n_q${q}`);
+
+    CHOICES.forEach(c => {
+      const el = document.getElementById(`b_q${q}_${c}`);
+      if (!el) return;
+      el.classList.remove("shaded", "mistake-bubble");
+      if (shadedLetters.includes(c)) {
+        el.classList.add(isMistake ? "mistake-bubble" : "shaded");
+      }
+    });
+
+    if (isMistake) {
+      mistakeItems.add(q);
+      delete studentAnswers[q];
+      if (rowEl) rowEl.classList.add("multi-mistake");
+      if (tagEl) tagEl.classList.remove("hidden");
+      if (inp) inp.value = "ERR";
+    } else {
+      mistakeItems.delete(q);
+      if (rowEl) rowEl.classList.remove("multi-mistake");
+      if (tagEl) tagEl.classList.add("hidden");
+      if (shadedLetters.length === 1) {
+        studentAnswers[q] = shadedLetters[0];
+        if (inp) inp.value = LETTER_TO_NUM[shadedLetters[0]] || "";
+      } else {
+        delete studentAnswers[q];
+        if (inp) inp.value = "";
+      }
+    }
+  }
+
+  function clearRow(q) {
+    setRowState(q, [], false);
+  }
+
+  function setAnswer(q, letter) {
+    setRowState(q, [letter], false);
+  }
+
+  function toggleBubble(q, letter) {
+    const currentShaded = CHOICES.filter(c => {
+      const el = document.getElementById(`b_q${q}_${c}`);
+      return el && (el.classList.contains("shaded") || el.classList.contains("mistake-bubble"));
+    });
+
+    const nextShaded = currentShaded.includes(letter)
+      ? currentShaded.filter(c => c !== letter)
+      : [...currentShaded, letter];
+
+    setRowState(q, nextShaded, nextShaded.length > 1);
+  }
+
+  function onNumInput(q, inp) {
+    const val = inp.value.trim().toUpperCase();
+    if (!val || val === "ERR") return clearRow(q);
+    if (NUM_TO_LETTER[val]) {
+      setAnswer(q, NUM_TO_LETTER[val]);
+    } else {
+      inp.value = "";
+      clearRow(q);
+    }
+  }
+
+  function clearAllAnswers() {
+    studentAnswers = {};
+    mistakeItems.clear();
+    const keyObj = getActiveKey();
+    const total = keyObj ? keyObj.numItems : 0;
+    for (let q = 1; q <= total; q++) {
+      clearRow(q);
+    }
+  }
+
+  async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return alert("Camera access is not supported in this browser context.");
+    }
+    try {
+      stopCamera();
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1600 },
+          height: { ideal: 1200 }
+        },
+        audio: false
+      });
+      const video = document.getElementById("cameraVideo");
+      video.srcObject = mediaStream;
+      await video.play();
+
+      document.getElementById("captureScanBtn").disabled = false;
+      document.getElementById("stopCamBtn").disabled = false;
+      document.getElementById("scanStatus").innerText = "Rear camera active. Frame the answer sheet and tap Capture & Scan Sheet.";
+    } catch (err) {
+      alert("Unable to open camera: " + err.message + ". Check browser camera permissions and HTTPS.");
+    }
+  }
+
+  function stopCamera() {
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+    document.getElementById("captureScanBtn").disabled = true;
+    document.getElementById("stopCamBtn").disabled = true;
+  }
+
+  function captureAndScan() {
+    const keyObj = getActiveKey();
+    if (!keyObj) return alert("Select a Subject and Answer Key first.");
+
+    const video = document.getElementById("cameraVideo");
+    if (!video.videoWidth || !video.videoHeight) return alert("Camera frame not ready yet.");
+
+    const offCanvas = document.createElement("canvas");
+    offCanvas.width = video.videoWidth;
+    offCanvas.height = video.videoHeight;
+    offCanvas.getContext("2d").drawImage(video, 0, 0);
+
+    const img = new Image();
+    img.onload = () => {
+      capturedImage = img;
+      rescanCapturedImage();
+    };
+    img.src = offCanvas.toDataURL("image/jpeg", 0.92);
+  }
+
+  // Find connected dark regions by pixel adjacency and shape (no area-to-image-size math)
+  function findDarkBubbleBlobs(imgData, w, h, darkThreshold) {
+    const visited = new Uint8Array(w * h);
+    const rawBlobs = [];
+
+    function isDark(idx) {
+      const p = idx * 4;
+      const luma = 0.299 * imgData[p] + 0.587 * imgData[p + 1] + 0.114 * imgData[p + 2];
+      return luma < darkThreshold;
+    }
+
+    for (let start = 0; start < w * h; start++) {
+      if (visited[start] || !isDark(start)) continue;
+
+      const queue = [start];
+      visited[start] = 1;
+      let head = 0;
+
+      let area = 0;
+      let sumX = 0;
+      let sumY = 0;
+      let minX = w, maxX = 0, minY = h, maxY = 0;
+
+      while (head < queue.length) {
+        const curr = queue[head++];
+        const x = curr % w;
+        const y = (curr - x) / w;
+
+        area++;
+        sumX += x;
+        sumY += y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+
+        if (x > 0 && !visited[curr - 1] && isDark(curr - 1)) { visited[curr - 1] = 1; queue.push(curr - 1); }
+        if (x + 1 < w && !visited[curr + 1] && isDark(curr + 1)) { visited[curr + 1] = 1; queue.push(curr + 1); }
+        if (y > 0 && !visited[curr - w] && isDark(curr - w)) { visited[curr - w] = 1; queue.push(curr - w); }
+        if (y + 1 < h && !visited[curr + w] && isDark(curr + w)) { visited[curr + 1 < w ? curr + w : curr] = 0; }
+        if (y + 1 < h && !visited[curr + w] && isDark(curr + w)) { visited[curr + w] = 1; queue.push(curr + w); }
+      }
+
+      const boxW = maxX - minX + 1;
+      const boxH = maxY - minY + 1;
+      const aspect = boxW / boxH;
+      const fillRatio = area / (boxW * boxH);
+
+      // Keep compact, roughly circular dark marks; exclude single-pixel noise and wide/tall strokes
+      if (area > 4 && aspect >= 0.6 && aspect <= 1.6 && fillRatio >= 0.4) {
+        rawBlobs.push({
+          x: sumX / area,
+          y: sumY / area,
+          w: boxW,
+          h: boxH,
+          r: Math.max(boxW, boxH) / 2
+        });
+      }
+    }
+
+    if (!rawBlobs.length) return [];
+
+    // Filter out outlier blobs whose size is way above or below typical bubble size
+    const medR = median(rawBlobs.map(b => b.r));
+    return rawBlobs.filter(b => b.r >= medR * 0.45 && b.r <= medR * 2.2);
+  }
+
+  // Group blobs into columns and rows using spacing derived from the blobs themselves
+  function groupBlobsIntoQuestions(blobs, totalItems) {
+    if (!blobs.length) return [];
+
+    const medR = median(blobs.map(b => b.r));
+    const sortedByX = [...blobs].sort((a, b) => a.x - b.x);
+
+    // Measure horizontal gaps between consecutive X-sorted blobs to find column breaks
+    const xGaps = [];
+    for (let i = 1; i < sortedByX.length; i++) {
+      const dx = sortedByX[i].x - sortedByX[i - 1].x;
+      if (dx > 0) xGaps.push(dx);
+    }
+    const typicalChoiceGap = median(xGaps) || medR * 3;
+    const colBreakGap = Math.max(typicalChoiceGap * 2.5, medR * 8);
+
+    const colClusters = [];
+    sortedByX.forEach(b => {
+      const lastCol = colClusters[colClusters.length - 1];
+      if (!lastCol || (b.x - lastCol.centerX) > colBreakGap) {
+        colClusters.push({ items: [b], centerX: b.x });
+      } else {
+        lastCol.items.push(b);
+        lastCol.centerX = lastCol.items.reduce((acc, item) => acc + item.x, 0) / lastCol.items.length;
+      }
+    });
+
+    const expectedCols = getColumnSizes(totalItems).length;
+    while (colClusters.length > expectedCols && colClusters.length > 1) {
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < colClusters.length - 1; i++) {
+        const d = Math.abs(colClusters[i + 1].centerX - colClusters[i].centerX);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      const mergedItems = [...colClusters[bestIdx].items, ...colClusters[bestIdx + 1].items];
+      const avgX = mergedItems.reduce((acc, item) => acc + item.x, 0) / mergedItems.length;
+      colClusters.splice(bestIdx, 2, { items: mergedItems, centerX: avgX });
+    }
+
+    const rowBreakGap = Math.max(medR * 1.4, 2);
+    const groupedQuestions = [];
+
+    colClusters.forEach(col => {
+      const sortedByY = [...col.items].sort((a, b) => a.y - b.y);
+      const rows = [];
+
+      sortedByY.forEach(b => {
+        const lastRow = rows[rows.length - 1];
+        if (!lastRow || (b.y - lastRow.centerY) > rowBreakGap) {
+          rows.push({ items: [b], centerY: b.y });
+        } else {
+          lastRow.items.push(b);
+          lastRow.centerY = lastRow.items.reduce((acc, item) => acc + item.y, 0) / lastRow.items.length;
+        }
+      });
+
+      rows.forEach(r => {
+        groupedQuestions.push([...r.items].sort((a, b) => a.x - b.x));
+      });
+    });
+
+    return groupedQuestions.slice(0, totalItems);
+  }
+
+  function rescanCapturedImage() {
+    const keyObj = getActiveKey();
+    if (!capturedImage || !keyObj) return;
+
+    const canvas = document.getElementById("scanCanvas");
+    canvas.width = capturedImage.width;
+    canvas.height = capturedImage.height;
+    const ctx = canvas.getContext("2d");
+
+    ctx.drawImage(capturedImage, 0, 0);
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const darkness = parseInt(document.getElementById("darknessInput").value, 10) || 105;
+
+    clearAllAnswers();
+
+    const blobs = findDarkBubbleBlobs(imgData, canvas.width, canvas.height, darkness);
+    const medR = blobs.length ? median(blobs.map(b => b.r)) : 6;
+    const questionGroups = groupBlobsIntoQuestions(blobs, keyObj.numItems);
+
+    let validCount = 0;
+    let mistakeCount = 0;
+
+    questionGroups.forEach((group, idx) => {
+      const qNum = idx + 1;
+      if (qNum > keyObj.numItems) return;
+
+      // Merge sub-fragments of the exact same bubble (within one bubble radius)
+      const distinctChoices = [];
+      group.forEach(b => {
+        const sameBubble = distinctChoices.find(dc => Math.hypot(dc.x - b.x, dc.y - b.y) <= medR * 1.2);
+        if (!sameBubble) distinctChoices.push(b);
+      });
+
+      if (distinctChoices.length > 1) {
+        // More than one shaded bubble on this item -> marked as mistake
+        setRowState(qNum, distinctChoices.map((_, i) => CHOICES[i] || "A"), true);
+        mistakeCount++;
+
+        distinctChoices.forEach(b => {
+          ctx.strokeStyle = "#dc2626";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r + 2, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      } else if (distinctChoices.length === 1) {
+        const onlyBlob = distinctChoices[0];
+        const letter = CHOICES[0];
+        setAnswer(qNum, letter);
+        validCount++;
+
+        ctx.strokeStyle = "#16a34a";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(onlyBlob.x, onlyBlob.y, onlyBlob.r + 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    });
+
+    document.getElementById("scanStatus").innerText =
+      `Detected ${validCount} single-shaded items (green) and ${mistakeCount} multi-shaded mistakes (red) out of ${keyObj.numItems} items.`;
+  }
+
+  async function submitGrade() {
+    const keyObj = getActiveKey();
+    if (!keyObj) return alert("Select a Subject and Answer Key first.");
+
+    const section = document.getElementById("sectionInput").value.trim();
+    const studentName = document.getElementById("studentNameInput").value.trim();
+    if (!section || !studentName) return alert("Enter both Section and Student Name.");
+
+    if (mistakeItems.size > 0) {
+      const listStr = Array.from(mistakeItems).sort((a, b) => a - b).join(", ");
+      const proceed = confirm(
+        `Items with 2+ shaded bubbles are marked as mistakes (0 pts): ${listStr}.\n\nSave score to Google Sheets?`
+      );
+      if (!proceed) return;
+    }
+
+    const answers = [];
+    for (let q = 1; q <= keyObj.numItems; q++) {
+      answers.push(mistakeItems.has(q) ? "" : (studentAnswers[q] || ""));
+    }
+
+    const btn = document.getElementById("saveGradeBtn");
+    btn.disabled = true;
+    btn.innerText = "Saving Score...";
+
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "gradeStudent",
+          subject: keyObj.subject,
+          testType: keyObj.testType,
+          section,
+          studentName,
+          answers
+        })
+      });
+      const result = await res.json();
+      if (!result.success) throw new Error(result.error || "Failed to save score.");
+
+      showAlert(
+        `Saved! ${studentName} (${section}) scored ${result.score} / ${result.total} in "${result.sheetName}".`,
+        true
+      );
+      document.getElementById("studentNameInput").value = "";
+      clearAllAnswers();
+    } catch (err) {
+      showAlert("Error saving score: " + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "Check & Save Score to Google Sheets";
+    }
+  }
+
+  function showAlert(msg, ok) {
+    const el = document.getElementById("resultAlert");
+    el.innerText = msg;
+    el.className = "alert " + (ok ? "alert-ok" : "alert-err");
+    el.classList.remove("hidden");
+  }
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  window.addEventListener("beforeunload", stopCamera);
+  window.addEventListener("DOMContentLoaded", loadInitialData);
+</script>
+</body>
+</html>
