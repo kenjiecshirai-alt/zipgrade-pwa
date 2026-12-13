@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1e293b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <title>ZipGrade Teacher Scanner</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 36px;
+    }
+    .topbar {
+      background: #1e293b;
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .topbar-title { font-size: 17px; font-weight: 700; }
+    .topbar-sub { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+
+    .wrap { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      margin-bottom: 14px;
+    }
+    h3 { margin: 0 0 10px 0; font-size: 16px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 10px 0 5px; }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      background: #fff;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 160px; }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+    button:active { transform: scale(0.99); }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    button.secondary { background: #475569; }
+    button.success { background: var(--success); }
+
+    .camera-box {
+      position: relative;
+      background: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 10px;
+      aspect-ratio: 3 / 4;
+      max-height: 440px;
+      width: 100%;
+    }
+    #cameraVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .guide-overlay {
+      position: absolute;
+      inset: 7%;
+      border: 2px dashed rgba(255, 255, 255, 0.85);
+      border-radius: 8px;
+      pointer-events: none;
+    }
+    .guide-corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border: 4px solid #38bdf8;
+    }
+    .gc-tl { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+    .gc-tr { top: -2px; right: -2px; border-left: 0; border-bottom: 0; }
+    .gc-bl { bottom: -2px; left: -2px; border-right: 0; border-top: 0; }
+    .gc-br { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+
+    #scanCanvas {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 10px;
+      background: #fff;
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+    }
+
+    .bubble-list {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: #f8fafc;
+      margin-top: 10px;
+    }
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-bottom: 7px;
+      gap: 8px;
+    }
+    .item-left { display: flex; align-items: center; gap: 6px; }
+    .q-label { width: 28px; font-weight: 700; font-size: 13px; color: var(--muted); }
+    .bubble {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid #64748b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .bubble.shaded {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #fff;
+    }
+    .num-input {
+      width: 48px !important;
+      padding: 6px !important;
+      text-align: center;
+      font-weight: 700;
+      font-size: 14px !important;
+    }
+
+    .banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .alert {
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .alert-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .hidden { display: none !important; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">ZipGrade Mobile Checker</div>
+  <div class="topbar-sub">4-Corner Anchor Lock • Smart Contrast Scanner</div>
+</div>
+
+<div class="wrap">
+
+  <div class="card">
+    <h3>1. Select Subject & Answer Key</h3>
+    <div class="row">
+      <div class="col">
+        <label>Subject</label>
+        <select id="subjectSelect" onchange="onSubjectChange()"></select>
+      </div>
+      <div class="col">
+        <label>Test / Answer Key</label>
+        <select id="keySelect" onchange="onKeyChange()"></select>
+      </div>
+    </div>
+    <div id="keyBanner" class="banner hidden"></div>
+
+    <div class="row">
+      <div class="col">
+        <label>Section</label>
+        <input type="text" id="sectionInput" placeholder="e.g., 11 - STEM A" oninput="updateBanner()">
+      </div>
+      <div class="col">
+        <label>Student Name</label>
+        <input type="text" id="studentNameInput" placeholder="e.g., DELA CRUZ, JUAN M.">
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="scannerCard">
+    <h3>2. Live Camera ZipGrade Scanner</h3>
+    <div class="row">
+      <button type="button" id="startCamBtn" onclick="startCamera()">Open Rear Camera</button>
+      <button type="button" class="success" id="captureScanBtn" onclick="captureAndScan()" disabled>Capture & Scan Sheet</button>
+      <button type="button" class="secondary" id="stopCamBtn" onclick="stopCamera()" disabled>Stop Camera</button>
+    </div>
+
+    <div class="camera-box">
+      <video id="cameraVideo" playsinline autoplay muted></video>
+      <div class="guide-overlay">
+        <div class="guide-corner gc-tl"></div>
+        <div class="guide-corner gc-tr"></div>
+        <div class="guide-corner gc-bl"></div>
+        <div class="guide-corner gc-br"></div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 10px; align-items: center;">
+      <div class="col">
+        <label style="margin-top:0;">Shade Contrast Sensitivity (10–80)</label>
+        <input type="number" id="contrastInput" min="10" max="80" value="28" onchange="rescanWithCurrentCorners()">
+      </div>
+      <div class="col">
+        <div class="hint">
+          Fill the frame with the cut sheet. After capture, <strong>drag any red corner pin</strong> onto the 4 black corner squares if needed—the grid updates live.
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top: 8px;">
+      <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="autoDetectAndScan()">Re-Detect 4 Corners</button>
+    </div>
+
+    <canvas id="scanCanvas"></canvas>
+    <div id="scanStatus" class="hint"></div>
+  </div>
+
+  <div class="card" id="answersCard">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <h3 style="margin:0;">3. Verify / Edit Answers (<span id="itemCountLabel">0</span> Items)</h3>
+      <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearAllAnswers()">Clear All</button>
+    </div>
+    <div class="hint">Tap a bubble to shade/unshade, or type 1=A, 2=B, 3=C, 4=D, 5=E.</div>
+    <div id="bubbleList" class="bubble-list"></div>
+    <button type="button" class="success" id="saveGradeBtn" style="width:100%; margin-top:12px;" onclick="submitGrade()">Check & Save Score to Google Sheets</button>
+    <div id="resultAlert" class="alert hidden"></div>
+  </div>
+
+</div>
+
+<script>
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzFDH2qeCJiKBKJgvNdAP1SzMSgoLBZGH3mscRBWfoVEWhlGmtGf051BV-MFEtqRrW_CA/exec";
+
+  const CHOICES = ["A", "B", "C", "D", "E"];
+  const NUM_TO_LETTER = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E" };
+  const LETTER_TO_NUM = { "A": "1", "B": "2", "C": "3", "D": "4", "E": "5" };
+
+  let appData = { subjects: [], keys: [] };
+  let studentAnswers = {};
+  let mediaStream = null;
+  let capturedImage = null;
+
+  // 4 corner pins in canvas pixel coordinates: [TL, TR, BR, BL]
+  let corners = null;
+  let draggingCornerIdx = -1;
+
+  function getColumnSizes(count) {
+    if (count === 20) return [10, 10];
+    if (count === 30) return [15, 15];
+    if (count === 40) return [20, 20];
+    if (count === 50) return [20, 20, 10];
+    if (count === 60) return [20, 20, 20];
+    if (count <= 40) {
+      const first = Math.ceil(count / 2);
+      const second = count - first;
+      return second > 0 ? [first, second] : [first];
+    }
+    const cols = [];
+    let rem = count;
+    while (rem > 0) {
+      const take = Math.min(20, rem);
+      cols.push(take);
+      rem -= take;
+    }
+    return cols;
+  }
+
+  function getActiveKey() {
+    const subj = document.getElementById("subjectSelect").value;
+    const testType = document.getElementById("keySelect").value;
+    return appData.keys.find(k => k.subject === subj && k.testType === testType) || null;
+  }
+
+  function updateBanner() {
+    const keyObj = getActiveKey();
+    const banner = document.getElementById("keyBanner");
+    if (!keyObj) {
+      banner.classList.add("hidden");
+      return;
+    }
+    const sec = document.getElementById("sectionInput").value.trim() || "[Section]";
+    banner.innerHTML =
+      `<strong>Key:</strong> ${keyObj.subject} — ${keyObj.testType} (${keyObj.numItems} items)<br>` +
+      `<strong>Sheet Tab:</strong> ${keyObj.subject} - ${sec} - ${keyObj.testType}`;
+    banner.classList.remove("hidden");
+  }
+
+  async function loadInitialData() {
+    try {
+      const res = await fetch(`${APPS_SCRIPT_URL}?action=init`);
+      const data = await res.json();
+      appData = {
+        subjects: data.subjects || [],
+        keys: data.keys || []
+      };
+      renderSubjectDropdown();
+    } catch (err) {
+      showAlert("Could not load subjects/keys from Google Sheets. Make sure the Web App is deployed to Anyone.", false);
+    }
+  }
+
+  function renderSubjectDropdown() {
+    const sel = document.getElementById("subjectSelect");
+    sel.innerHTML = "";
+    if (!appData.subjects.length) {
+      sel.innerHTML = `<option value="">-- No Subjects Found --</option>`;
+      onSubjectChange();
+      return;
+    }
+    appData.subjects.forEach(s => {
+      sel.innerHTML += `<option value="${s}">${s}</option>`;
+    });
+    onSubjectChange();
+  }
+
+  function onSubjectChange() {
+    const subj = document.getElementById("subjectSelect").value;
+    const keySel = document.getElementById("keySelect");
+    keySel.innerHTML = "";
+    const matching = appData.keys.filter(k => k.subject === subj);
+    if (!matching.length) {
+      keySel.innerHTML = `<option value="">-- No Answer Key for Subject --</option>`;
+      onKeyChange();
+      return;
+    }
+    matching.forEach(k => {
+      keySel.innerHTML += `<option value="${k.testType}">${k.testType} (${k.numItems} items)</option>`;
+    });
+    onKeyChange();
+  }
+
+  function onKeyChange() {
+    updateBanner();
+    const keyObj = getActiveKey();
+    studentAnswers = {};
+    const list = document.getElementById("bubbleList");
+    list.innerHTML = "";
+    const total = keyObj ? keyObj.numItems : 0;
+    document.getElementById("itemCountLabel").innerText = total;
+
+    for (let q = 1; q <= total; q++) {
+      const bubbles = CHOICES.map(ch =>
+        `<span class="bubble" id="b_q${q}_${ch}" onclick="toggleBubble(${q}, '${ch}')">${ch}</span>`
+      ).join("");
+      list.innerHTML += `
+        <div class="item-row">
+          <div class="item-left">
+            <span class="q-label">${q}.</span>
+            ${bubbles}
+          </div>
+          <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="n_q${q}" placeholder="1-5" oninput="onNumInput(${q}, this)">
+        </div>`;
+    }
+    if (capturedImage && corners) {
+      rescanWithCurrentCorners();
+    }
+  }
+
+  function clearRow(q) {
+    CHOICES.forEach(c => {
+      const el = document.getElementById(`b_q${q}_${c}`);
+      if (el) el.classList.remove("shaded");
+    });
+    delete studentAnswers[q];
+    const inp = document.getElementById(`n_q${q}`);
+    if (inp) inp.value = "";
+  }
+
+  function setAnswer(q, letter) {
+    CHOICES.forEach(c => {
+      const el = document.getElementById(`b_q${q}_${c}`);
+      if (el) el.classList.remove("shaded");
+    });
+    const activeEl = document.getElementById(`b_q${q}_${letter}`);
+    if (activeEl) activeEl.classList.add("shaded");
+    studentAnswers[q] = letter;
+    const inp = document.getElementById(`n_q${q}`);
+    if (inp) inp.value = LETTER_TO_NUM[letter] || "";
+  }
+
+  function toggleBubble(q, letter) {
+    if (studentAnswers[q] === letter) {
+      clearRow(q);
+    } else {
+      setAnswer(q, letter);
+    }
+  }
+
+  function onNumInput(q, inp) {
+    const val = inp.value.trim();
+    if (!val) return clearRow(q);
+    if (NUM_TO_LETTER[val]) {
+      setAnswer(q, NUM_TO_LETTER[val]);
+    } else {
+      inp.value = "";
+      clearRow(q);
+    }
+  }
+
+  function clearAllAnswers() {
+    studentAnswers = {};
+    document.querySelectorAll(".bubble.shaded").forEach(b => b.classList.remove("shaded"));
+    document.querySelectorAll(".num-input").forEach(i => i.value = "");
+  }
+
+  async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return alert("Camera access is not supported in this browser context.");
+    }
+    try {
+      stopCamera();
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1600 },
+          height: { ideal: 1200 }
+        },
+        audio: false
+      });
+      const video = document.getElementById("cameraVideo");
+      video.srcObject = mediaStream;
+      await video.play();
+
+      document.getElementById("captureScanBtn").disabled = false;
+      document.getElementById("stopCamBtn").disabled = false;
+      document.getElementById("scanStatus").innerText = "Rear camera active. Frame the answer sheet and tap Capture & Scan Sheet.";
+    } catch (err) {
+      alert("Unable to open camera: " + err.message + ". Check browser camera permissions and HTTPS.");
+    }
+  }
+
+  function stopCamera() {
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+    document.getElementById("captureScanBtn").disabled = true;
+    document.getElementById("stopCamBtn").disabled = true;
+  }
+
+  function captureAndScan() {
+    const keyObj = getActiveKey();
+    if (!keyObj) return alert("Select a Subject and Answer Key first.");
+
+    const video = document.getElementById("cameraVideo");
+    if (!video.videoWidth || !video.videoHeight) return alert("Camera frame not ready yet.");
+
+    const offCanvas = document.createElement("canvas");
+    const targetW = 720;
+    const scale = targetW / video.videoWidth;
+    offCanvas.width = targetW;
+    offCanvas.height = Math.round(video.videoHeight * scale);
+    offCanvas.getContext("2d").drawImage(video, 0, 0, offCanvas.width, offCanvas.height);
+
+    const img = new Image();
+    img.onload = () => {
+      capturedImage = img;
+      autoDetectAndScan();
+    };
+    img.src = offCanvas.toDataURL("image/jpeg", 0.92);
+  }
+
+  // Locate the 4 black square corner registration marks on the sheet
+  function detectFourCornerMarkers(ctx, w, h) {
+    const imgData = ctx.getImageData(0, 0, w, h).data;
+    const gray = new Uint8Array(w * h);
+    let totalLuma = 0;
+
+    for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+      const l = (0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2]) | 0;
+      gray[p] = l;
+      totalLuma += l;
+    }
+
+    const meanLuma = totalLuma / (w * h);
+    const darkCutoff = Math.max(45, Math.min(130, meanLuma * 0.58));
+
+    // Box size approximates the black corner anchor square on the sheet
+    const halfBox = Math.max(4, Math.round(w * 0.011));
+
+    function findCornerInZone(xMin, xMax, yMin, yMax, targetX, targetY) {
+      let bestScore = -1;
+      let bestPt = { x: targetX, y: targetY };
+
+      for (let y = Math.max(halfBox, yMin); y <= Math.min(h - halfBox - 1, yMax); y += 2) {
+        for (let x = Math.max(halfBox, xMin); x <= Math.min(w - halfBox - 1, xMax); x += 2) {
+          // Check inner dark square density
+          let innerDark = 0;
+          let innerTotal = 0;
+          for (let dy = -halfBox; dy <= halfBox; dy += 2) {
+            const rowOffset = (y + dy) * w;
+            for (let dx = -halfBox; dx <= halfBox; dx += 2) {
+              if (gray[rowOffset + x + dx] < darkCutoff) innerDark++;
+              innerTotal++;
+            }
+          }
+          const fillRatio = innerDark / innerTotal;
+          if (fillRatio < 0.65) continue;
+
+          // Check surrounding white margin ring so we prefer isolated square markers over borders
+          const ring = halfBox + Math.max(4, Math.round(w * 0.012));
+          let ringBright = 0;
+          let ringTotal = 0;
+          for (let dy = -ring; dy <= ring; dy += 3) {
+            const yy = y + dy;
+            if (yy < 0 || yy >= h) continue;
+            for (let dx = -ring; dx <= ring; dx += 3) {
+              if (Math.abs(dx) <= halfBox + 1 && Math.abs(dy) <= halfBox + 1) continue;
+              const xx = x + dx;
+              if (xx < 0 || xx >= w) continue;
+              if (gray[yy * w + xx] > darkCutoff + 25) ringBright++;
+              ringTotal++;
+            }
+          }
+          const ringRatio = ringTotal ? ringBright / ringTotal : 0;
+          if (ringRatio < 0.45) continue;
+
+          // Prefer markers closer to the expected corner quadrant
+          const dist = Math.hypot(x - targetX, y - targetY) / Math.hypot(w, h);
+          const score = fillRatio * 1.4 + ringRatio * 1.2 - dist * 0.5;
+          if (score > bestScore) {
+            bestScore = score;
+            bestPt = { x, y };
+          }
+        }
+      }
+      return bestPt;
+    }
+
+    const tl = findCornerInZone(Math.round(w * 0.02), Math.round(w * 0.35), Math.round(h * 0.02), Math.round(h * 0.30), Math.round(w * 0.08), Math.round(h * 0.08));
+    const tr = findCornerInZone(Math.round(w * 0.65), Math.round(w * 0.98), Math.round(h * 0.02), Math.round(h * 0.30), Math.round(w * 0.92), Math.round(h * 0.08));
+    const br = findCornerInZone(Math.round(w * 0.65), Math.round(w * 0.98), Math.round(h * 0.70), Math.round(h * 0.98), Math.round(w * 0.92), Math.round(h * 0.92));
+    const bl = findCornerInZone(Math.round(w * 0.02), Math.round(w * 0.35), Math.round(h * 0.70), Math.round(h * 0.98), Math.round(w * 0.08), Math.round(h * 0.92));
+
+    return [tl, tr, br, bl];
+  }
+
+  function autoDetectAndScan() {
+    const keyObj = getActiveKey();
+    if (!capturedImage || !keyObj) return;
+
+    const canvas = document.getElementById("scanCanvas");
+    canvas.width = capturedImage.width;
+    canvas.height = capturedImage.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(capturedImage, 0, 0);
+
+    corners = detectFourCornerMarkers(ctx, canvas.width, canvas.height);
+    rescanWithCurrentCorners();
+  }
+
+  // Bilinear interpolation from normalized sheet space (u, v in [0..1]) to canvas pixel space
+  function mapNormalizedToCanvas(u, v) {
+    const [tl, tr, br, bl] = corners;
+    const topX = tl.x + (tr.x - tl.x) * u;
+    const topY = tl.y + (tr.y - tl.y) * u;
+    const botX = bl.x + (br.x - bl.x) * u;
+    const botY = bl.y + (br.y - bl.y) * u;
+    return {
+      x: topX + (botX - topX) * v,
+      y: topY + (botY - topY) * v
+    };
+  }
+
+  function rescanWithCurrentCorners() {
+    const keyObj = getActiveKey();
+    if (!capturedImage || !corners || !keyObj) return;
+
+    const canvas = document.getElementById("scanCanvas");
+    canvas.width = capturedImage.width;
+    canvas.height = capturedImage.height;
+    const ctx = canvas.getContext("2d");
+
+    // 1. Draw clean captured photo and sample pixels BEFORE drawing overlays
+    ctx.drawImage(capturedImage, 0, 0);
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const cw = canvas.width;
+    const ch = canvas.height;
+
+    const totalItems = keyObj.numItems;
+    const contrastReq = parseInt(document.getElementById("contrastInput").value, 10) || 28;
+    const colSizes = getColumnSizes(totalItems);
+    const numCols = colSizes.length;
+    const maxRows = Math.max(...colSizes);
+
+    // Normalized coordinates calibrated to the DRANHS 4-corner anchor box
+    const gridTopV = 0.258;
+    const gridBotV = 0.935;
+    const rowStepV = (gridBotV - gridTopV) / Math.max(1, maxRows - 1);
+
+    // Column start X (bubble A center) and choice spacing in normalized [0..1] sheet space
+    const colStartU = numCols === 3 ? [0.118, 0.422, 0.726] : [0.175, 0.565];
+    const choiceStepU = numCols === 3 ? 0.0365 : 0.044;
+
+    const sheetW = Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y);
+    const rad = Math.max(4, Math.min(10, Math.round(sheetW * (numCols === 3 ? 0.011 : 0.013))));
+
+    function sampleBubbleLuma(cx, cy) {
+      const x0 = Math.max(0, Math.round(cx - rad * 0.75));
+      const y0 = Math.max(0, Math.round(cy - rad * 0.75));
+      const x1 = Math.min(cw - 1, Math.round(cx + rad * 0.75));
+      const y1 = Math.min(ch - 1, Math.round(cy + rad * 0.75));
+      let sum = 0;
+      let count = 0;
+      for (let y = y0; y <= y1; y++) {
+        const rowOff = y * cw * 4;
+        for (let x = x0; x <= x1; x++) {
+          const idx = rowOff + x * 4;
+          sum += 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+          count++;
+        }
+      }
+      return count ? sum / count : 255;
+    }
+
+    clearAllAnswers();
+    const overlayCircles = [];
+    let detected = 0;
+    let qNum = 1;
+
+    colSizes.forEach((colCount, colIdx) => {
+      for (let r = 0; r < colCount && qNum <= totalItems; r++) {
+        const currentQ = qNum++;
+        const v = maxRows === 1 ? (gridTopV + gridBotV) / 2 : gridTopV + r * rowStepV;
+        const baseU = colStartU[colIdx];
+
+        const samples = CHOICES.map((letter, cIdx) => {
+          const u = baseU + cIdx * choiceStepU;
+          const pt = mapNormalizedToCanvas(u, v);
+          const luma = sampleBubbleLuma(pt.x, pt.y);
+          return { letter, x: pt.x, y: pt.y, luma };
+        });
+
+        // Sort brightest to darkest to compare shaded bubble against unshaded bubbles in the same row
+        const sorted = [...samples].sort((a, b) => a.luma - b.luma);
+        const darkest = sorted[0];
+        const secondDarkest = sorted[1];
+        const unshadedAvg = (sorted[1].luma + sorted[2].luma + sorted[3].luma + sorted[4].luma) / 4;
+
+        // Mark shaded if darkest bubble is noticeably darker than the unshaded bubbles in that row
+        const isShaded = (unshadedAvg - darkest.luma) >= contrastReq && (secondDarkest.luma - darkest.luma) >= contrastReq * 0.45;
+
+        if (isShaded) {
+          setAnswer(currentQ, darkest.letter);
+          detected++;
+        }
+
+        samples.forEach(s => {
+          overlayCircles.push({
+            x: s.x,
+            y: s.y,
+            picked: isShaded && s.letter === darkest.letter
+          });
+        });
+      }
+    });
+
+    // 2. Draw outer quad connecting the 4 corner anchors
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x, corners[0].y);
+    ctx.lineTo(corners[1].x, corners[1].y);
+    ctx.lineTo(corners[2].x, corners[2].y);
+    ctx.lineTo(corners[3].x, corners[3].y);
+    ctx.closePath();
+    ctx.stroke();
+
+    // 3. Draw sampled bubble rings (green = detected shaded, blue = unshaded)
+    overlayCircles.forEach(c => {
+      ctx.strokeStyle = c.picked ? "#16a34a" : "#2563eb";
+      ctx.lineWidth = c.picked ? 2.2 : 1.2;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // 4. Draw draggable red corner pins
+    const labels = ["TL", "TR", "BR", "BL"];
+    corners.forEach((pt, idx) => {
+      ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(labels[idx], pt.x, pt.y);
+    });
+
+    document.getElementById("scanStatus").innerText =
+      `Detected ${detected} of ${totalItems} shaded items (green rings). Drag any red corner pin onto the black corner squares if alignment needs adjustment.`;
+  }
+
+  // Touch & mouse drag handlers for the 4 corner pins
+  function getCanvasPointerPos(evt) {
+    const canvas = document.getElementById("scanCanvas");
+    const rect = canvas.getBoundingClientRect();
+    const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  function onPointerDown(evt) {
+    if (!corners) return;
+    const pos = getCanvasPointerPos(evt);
+    let minDist = 36;
+    draggingCornerIdx = -1;
+    corners.forEach((pt, idx) => {
+      const d = Math.hypot(pos.x - pt.x, pos.y - pt.y);
+      if (d < minDist) {
+        minDist = d;
+        draggingCornerIdx = idx;
+      }
+    });
+    if (draggingCornerIdx !== -1) evt.preventDefault();
+  }
+
+  function onPointerMove(evt) {
+    if (draggingCornerIdx === -1 || !corners) return;
+    evt.preventDefault();
+    const canvas = document.getElementById("scanCanvas");
+    const pos = getCanvasPointerPos(evt);
+    corners[draggingCornerIdx] = {
+      x: Math.max(0, Math.min(canvas.width, pos.x)),
+      y: Math.max(0, Math.min(canvas.height, pos.y))
+    };
+    rescanWithCurrentCorners();
+  }
+
+  function onPointerUp() {
+    draggingCornerIdx = -1;
+  }
+
+  async function submitGrade() {
+    const keyObj = getActiveKey();
+    if (!keyObj) return alert("Select a Subject and Answer Key first.");
+
+    const section = document.getElementById("sectionInput").value.trim();
+    const studentName = document.getElementById("studentNameInput").value.trim();
+    if (!section || !studentName) return alert("Enter both Section and Student Name.");
+
+    const answers = [];
+    for (let q = 1; q <= keyObj.numItems; q++) {
+      answers.push(studentAnswers[q] || "");
+    }
+
+    const btn = document.getElementById("saveGradeBtn");
+    btn.disabled = true;
+    btn.innerText = "Saving Score...";
+
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "gradeStudent",
+          subject: keyObj.subject,
+          testType: keyObj.testType,
+          section,
+          studentName,
+          answers
+        })
+      });
+      const result = await res.json();
+      if (!result.success) throw new Error(result.error || "Failed to save score.");
+
+      showAlert(
+        `Saved! ${studentName} (${section}) scored ${result.score} / ${result.total} in "${result.sheetName}".`,
+        true
+      );
+      document.getElementById("studentNameInput").value = "";
+      clearAllAnswers();
+    } catch (err) {
+      showAlert("Error saving score: " + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "Check & Save Score to Google Sheets";
+    }
+  }
+
+  function showAlert(msg, ok) {
+    const el = document.getElementById("resultAlert");
+    el.innerText = msg;
+    el.className = "alert " + (ok ? "alert-ok" : "alert-err");
+    el.classList.remove("hidden");
+  }
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  window.addEventListener("beforeunload", stopCamera);
+  window.addEventListener("DOMContentLoaded", () => {
+    loadInitialData();
+    const canvas = document.getElementById("scanCanvas");
+    canvas.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("mousemove", onPointerMove);
+    window.addEventListener("mouseup", onPointerUp);
+    canvas.addEventListener("touchstart", onPointerDown, { passive: false });
+    window.addEventListener("touchmove", onPointerMove, { passive: false });
+    window.addEventListener("touchend", onPointerUp);
+  });
+</script>
+</body>
+</html>
