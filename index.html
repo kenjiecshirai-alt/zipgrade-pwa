@@ -113,6 +113,42 @@
     button.success { background: var(--success); }
     button.warn { background: var(--warn); }
 
+    .saved-keys-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: #f8fafc;
+      margin-top: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .saved-key-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 9px 11px;
+      margin-bottom: 7px;
+      flex-wrap: wrap;
+    }
+    .saved-key-item:last-child { margin-bottom: 0; }
+    .saved-key-meta { font-size: 13px; }
+    .saved-key-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .key-id-chip {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin-right: 4px;
+    }
+
     .camera-box {
       position: relative;
       background: #0f172a;
@@ -724,6 +760,17 @@
   <!-- ==================== TAB 2: COMBINED KEY + SHEET BUILDER ==================== -->
   <div id="tabBuilder" class="hidden">
     <div class="card no-print">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h3 style="margin:0;">Already Made Answer Keys (<span id="savedKeysCount">0</span>)</h3>
+        <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="loadInitialData()">Refresh Keys</button>
+      </div>
+      <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its 4-Up Long Bond answer sheet again.</div>
+      <div id="savedKeysList" class="saved-keys-box">
+        <div class="hint" style="margin:0;">No answer keys saved yet.</div>
+      </div>
+    </div>
+
+    <div class="card no-print">
       <h3>Create Answer Key & Generate Answer Sheet Together</h3>
       <div class="hint">Saving once creates a linked <strong>Key ID</strong>, saves the answer key locally and to Google Sheets, embeds the key into the items-grid QR code, and renders the 4-Up Long Bond sheet.</div>
 
@@ -1007,6 +1054,86 @@
     saveLocalStore();
   }
 
+  function renderSavedKeysList() {
+    const listEl = document.getElementById("savedKeysList");
+    const countEl = document.getElementById("savedKeysCount");
+    const keys = Array.isArray(appData.keys) ? appData.keys : [];
+    if (countEl) countEl.innerText = keys.length;
+
+    if (!keys.length) {
+      listEl.innerHTML = `<div class="hint" style="margin:0;">No answer keys saved yet.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = keys.map(k => {
+      const kid = k.keyId || createKeyId(k.subject, k.testType, k.numItems);
+      const answeredCount = Array.isArray(k.answers) ? k.answers.filter(a => Boolean(a)).length : 0;
+      const safeId = escapeHtml(kid);
+      return `
+        <div class="saved-key-item">
+          <div class="saved-key-meta">
+            <div><span class="key-id-chip">${safeId}</span><strong>${escapeHtml(k.subject)}</strong> — ${escapeHtml(k.testType)}</div>
+            <div class="saved-key-sub">${Number(k.numItems) || 0} items • ${answeredCount} key answers set</div>
+          </div>
+          <button type="button" style="padding:7px 12px; font-size:12px;" onclick="regenerateSheetForKey('${safeId}')">Regenerate Sheet</button>
+        </div>`;
+    }).join("");
+  }
+
+  function regenerateSheetForKey(keyId) {
+    const keyObj = appData.keys.find(k => (k.keyId || createKeyId(k.subject, k.testType, k.numItems)) === keyId);
+    if (!keyObj) return;
+
+    const school = document.getElementById("sheetSchoolInput").value.trim() || "Daniel R. Aguinaldo National High School";
+    const count = parseInt(keyObj.numItems, 10) || (Array.isArray(keyObj.answers) ? keyObj.answers.length : 60) || 60;
+    const resolvedKeyId = keyObj.keyId || createKeyId(keyObj.subject, keyObj.testType, count);
+
+    document.getElementById("akSubjectInput").value = keyObj.subject || "";
+
+    const testSel = document.getElementById("sheetTestTypeSelect");
+    const hasOption = Array.from(testSel.options).some(o => o.value === keyObj.testType);
+    if (hasOption) {
+      testSel.value = keyObj.testType;
+      onSheetTestTypeChange();
+    } else {
+      testSel.value = "Others";
+      onSheetTestTypeChange();
+      document.getElementById("sheetCustomTestInput").value = keyObj.testType || "";
+    }
+
+    const countSel = document.getElementById("akItemCountSelect");
+    if (Array.from(countSel.options).some(o => parseInt(o.value, 10) === count)) {
+      countSel.value = String(count);
+    }
+
+    newKeyAnswers = {};
+    renderAnswerKeyBuilder();
+    if (Array.isArray(keyObj.answers)) {
+      for (let i = 0; i < count; i++) {
+        const ans = String(keyObj.answers[i] || "").trim().toUpperCase();
+        if (CHOICES.includes(ans)) {
+          setKeyAnswer(i + 1, ans);
+        }
+      }
+    }
+
+    const cfg = {
+      keyId: resolvedKeyId,
+      school,
+      subject: keyObj.subject,
+      testType: keyObj.testType,
+      count
+    };
+
+    renderSheetPreviewFromConfig(cfg);
+    showAlert(
+      "keySaveAlert",
+      `Regenerated 4-Up answer sheet for [${resolvedKeyId}]: ${keyObj.subject} — ${keyObj.testType} (${count} items).`,
+      true
+    );
+    document.getElementById("sheetGeneratedOutput").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function switchTab(tab) {
     document.getElementById("tabScan").classList.toggle("hidden", tab !== "scan");
     document.getElementById("tabBuilder").classList.toggle("hidden", tab !== "builder");
@@ -1014,6 +1141,7 @@
     document.getElementById("navScan").classList.toggle("active", tab === "scan");
     document.getElementById("navBuilder").classList.toggle("active", tab === "builder");
 
+    if (tab === "builder") renderSavedKeysList();
     if (tab !== "scan") stopCamera();
   }
 
@@ -1188,6 +1316,7 @@
     loadLocalStore();
     renderSubjectDropdown();
     renderSubjectSuggestions();
+    renderSavedKeysList();
     renderSavedScores();
 
     if (!navigator.onLine) return;
@@ -1199,6 +1328,7 @@
       const prevKey = document.getElementById("keySelect").value;
       renderSubjectDropdown();
       renderSubjectSuggestions();
+      renderSavedKeysList();
       if (prevSubj && Array.from(document.getElementById("subjectSelect").options).some(o => o.value === prevSubj)) {
         document.getElementById("subjectSelect").value = prevSubj;
         onSubjectChange();
@@ -1470,6 +1600,7 @@
     if (idx >= 0) appData.keys[idx] = keyRecord;
     else appData.keys.push(keyRecord);
     saveLocalStore();
+    renderSavedKeysList();
   }
 
   function escapeHtml(str) {
