@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
-  <title>DRANHS ZipGrade System</title>
+  <title>DRANHS ZipGrade Suite</title>
   <style id="coreStyles">
     :root {
       --primary: #2563eb;
@@ -269,12 +269,14 @@
       position: absolute;
       width: 11mm;
       height: 11mm;
-      background: #000;
+      background: #2563eb;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .cm-tl { top: 3.5mm; left: 3.5mm; }
-    .cm-tr { top: 3.5mm; right: 3.5mm; }
-    .cm-bl { bottom: 3.5mm; left: 3.5mm; }
-    .cm-br { bottom: 3.5mm; right: 3.5mm; }
+    .cm-tl { top: 4mm; left: 4mm; }
+    .cm-tr { top: 4mm; right: 4mm; }
+    .cm-bl { bottom: 4mm; left: 4mm; }
+    .cm-br { bottom: 4mm; right: 4mm; }
 
     .ps-header {
       text-align: center;
@@ -375,15 +377,17 @@
       width: 215.9mm;
       height: 330.2mm;
       margin: 0 auto;
-      padding: 3.5mm;
+      padding: 4.5mm;
       background: #fff;
       color: #000;
       border: 1px solid #94a3b8;
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-template-rows: 1fr 1fr;
-      gap: 3.5mm;
+      gap: 4.5mm;
       font-family: Arial, Helvetica, sans-serif;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .cut-line-h {
       position: absolute;
@@ -419,26 +423,30 @@
     .quad-sheet {
       position: relative;
       border: 1px solid #cbd5e1;
-      padding: 12.5mm 4.5mm 12.5mm;
+      padding: 13mm 4.5mm 13mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
+      background: #fff;
     }
     .quad-sheet .corner-mark {
       width: 11mm;
       height: 11mm;
+      background: #2563eb;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .quad-sheet .cm-tl { top: 1.5mm; left: 1.5mm; }
-    .quad-sheet .cm-tr { top: 1.5mm; right: 1.5mm; }
-    .quad-sheet .cm-bl { bottom: 1.5mm; left: 1.5mm; }
-    .quad-sheet .cm-br { bottom: 1.5mm; right: 1.5mm; }
+    .quad-sheet .cm-tl { top: 2mm; left: 2mm; }
+    .quad-sheet .cm-tr { top: 2mm; right: 2mm; }
+    .quad-sheet .cm-bl { bottom: 2mm; left: 2mm; }
+    .quad-sheet .cm-br { bottom: 2mm; right: 2mm; }
 
     .q-header {
       text-align: center;
       border-bottom: 1px solid #000;
       padding-bottom: 2.5px;
-      margin: 0 8.5mm 3px;
+      margin: 0 9mm 3px;
     }
     .q-school {
       font-size: 8px;
@@ -462,7 +470,7 @@
       display: grid;
       grid-template-columns: 1.75fr 1fr;
       gap: 3px;
-      margin: 0 7mm 3.5px;
+      margin: 0 7.5mm 3.5px;
     }
     .q-write-box {
       border: 0.8px solid #000;
@@ -523,14 +531,33 @@
     }
 
     @media print {
-      @page { size: 8.5in 13in; margin: 0; }
-      body { background: #fff; padding: 0; }
+      @page { size: 8.5in 13in; margin: 6mm; }
+      body {
+        background: #fff;
+        padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
       .topbar, .no-print, #tabScan, #tabKey, #singleSheetCard { display: none !important; }
       #tabSheet, #sheetGeneratedOutput, #fourUpCard { display: block !important; }
       .wrap { max-width: none; padding: 0; margin: 0; }
       .card { box-shadow: none; padding: 0; margin: 0; border: none; }
       .sheet-preview-wrap { background: #fff; padding: 0; margin: 0; overflow: visible; }
-      .long-bond-sheet { border: none; margin: 0 auto; }
+      .long-bond-sheet {
+        width: 203.9mm;
+        height: 318.2mm;
+        padding: 3.5mm;
+        gap: 3.5mm;
+        border: none;
+        margin: 0 auto;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .corner-mark {
+        background: #2563eb !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
     }
   </style>
 </head>
@@ -602,7 +629,7 @@
         </div>
         <div class="col">
           <div class="hint">
-            Fit the 4 dark corner squares inside the 4 corner boxes. Only solidly shaded bubbles count; <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
+            Fit the 4 corner squares inside the 4 corner boxes. Only solidly shaded bubbles count; <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
           </div>
         </div>
       </div>
@@ -739,7 +766,7 @@
 
             <div class="ps-student-grid">
               <div class="ps-write-box">
-                <div class="ps-write-label">Student Name (Last Name, First Name, Middle Initial)</div>
+                <div class="ps-write-label">Student Name</div>
                 <div class="ps-write-line"></div>
               </div>
               <div class="ps-write-box">
@@ -852,8 +879,8 @@
     }
     const sec = document.getElementById("sectionInput").value.trim() || "[Section]";
     banner.innerHTML =
-      `<strong>Key:</strong> ${keyObj.subject} — ${keyObj.testType} (${keyObj.numItems} items)<br>` +
-      `<strong>Sheet Tab:</strong> ${keyObj.subject} - ${sec} - ${keyObj.testType}`;
+      `<strong>Key:</strong> ${escapeHtml(keyObj.subject)} — ${escapeHtml(keyObj.testType)} (${keyObj.numItems} items)<br>` +
+      `<strong>Sheet Tab:</strong> ${escapeHtml(keyObj.subject)} - ${escapeHtml(sec)} - ${escapeHtml(keyObj.testType)}`;
     banner.classList.remove("hidden");
   }
 
@@ -1214,7 +1241,6 @@
     document.getElementById("sheetFormAlert").classList.add("hidden");
     const colSizes = getColumnSizes(cfg.count);
 
-    // Single sheet preview
     document.getElementById("psSchoolName").innerText = cfg.school;
     document.getElementById("psSubjectLine").innerText = cfg.subject;
     document.getElementById("psTestTypeLine").innerText = `${cfg.testType} • ${cfg.count} Items`;
@@ -1222,7 +1248,6 @@
     singleColsEl.style.gridTemplateColumns = `repeat(${colSizes.length}, 1fr)`;
     singleColsEl.innerHTML = buildSingleSheetColumnsHtml(cfg.count, colSizes);
 
-    // Long Bond 4-up preview with system cut lines
     const quadsContainer = document.getElementById("fourUpQuadsContainer");
     quadsContainer.innerHTML = [0, 1, 2, 3].map(i => buildQuadSheetHtml(cfg, i, colSizes)).join("");
 
@@ -1282,10 +1307,22 @@
     }
     ${sheetCss}
     @media print {
-      @page { size: 8.5in 13in; margin: 0; }
-      body { padding: 0; background: #fff; }
+      @page { size: 8.5in 13in; margin: 6mm; }
+      body {
+        padding: 0;
+        background: #fff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
       .toolbar { display: none; }
-      .long-bond-sheet { border: none; margin: 0; }
+      .long-bond-sheet {
+        width: 203.9mm;
+        height: 318.2mm;
+        padding: 3.5mm;
+        gap: 3.5mm;
+        border: none;
+        margin: 0;
+      }
     }
   </style>
 </head>
@@ -1348,8 +1385,8 @@
       alignedStreak = 0;
       document.getElementById("rearmAutoBtn").disabled = false;
       document.getElementById("stopCamBtn").disabled = false;
-      document.getElementById("autoBadge").innerText = "Align 4 large corner squares inside the 4 boxes...";
-      document.getElementById("scanStatus").innerText = "Auto-scanner active: fit the 4 dark corner squares into the 4 corner boxes.";
+      document.getElementById("autoBadge").innerText = "Align 4 corner squares inside the 4 boxes...";
+      document.getElementById("scanStatus").innerText = "Auto-scanner active: fit the 4 corner squares into the 4 corner boxes.";
 
       watchTimer = setInterval(checkCornersAndAutoScan, 180);
     } catch (err) {
@@ -1361,7 +1398,7 @@
     autoScanDone = false;
     alignedStreak = 0;
     setCornerBoxesLocked(false);
-    document.getElementById("autoBadge").innerText = "Align 4 large corner squares inside the 4 boxes...";
+    document.getElementById("autoBadge").innerText = "Align 4 corner squares inside the 4 boxes...";
   }
 
   function stopCamera() {
