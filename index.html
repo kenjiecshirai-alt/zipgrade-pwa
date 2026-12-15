@@ -257,9 +257,9 @@
     .print-sheet {
       position: relative;
       width: 190mm;
-      min-height: 268mm;
+      min-height: 274mm;
       margin: 0 auto;
-      padding: 14mm 12mm;
+      padding: 15mm 12mm 14mm;
       background: #fff;
       color: #000;
       border: 1px solid #94a3b8;
@@ -271,69 +271,103 @@
       height: 11mm;
       background: #000;
     }
-    .cm-tl { top: 4mm; left: 4mm; }
-    .cm-tr { top: 4mm; right: 4mm; }
-    .cm-bl { bottom: 4mm; left: 4mm; }
-    .cm-br { bottom: 4mm; right: 4mm; }
+    .cm-tl { top: 3.5mm; left: 3.5mm; }
+    .cm-tr { top: 3.5mm; right: 3.5mm; }
+    .cm-bl { bottom: 3.5mm; left: 3.5mm; }
+    .cm-br { bottom: 3.5mm; right: 3.5mm; }
 
     .ps-header {
       text-align: center;
       border-bottom: 1.5px solid #000;
       padding-bottom: 6px;
-      margin-bottom: 8px;
+      margin-bottom: 9px;
     }
-    .ps-school { font-size: 13px; font-weight: 700; text-transform: uppercase; }
-    .ps-sub { font-size: 10px; margin-top: 2px; }
-    .ps-meta {
-      display: grid;
-      grid-template-columns: 2fr 1fr;
-      gap: 8px;
+    .ps-school {
+      font-size: 13.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.25;
+    }
+    .ps-subject {
       font-size: 11px;
-      margin-bottom: 8px;
+      font-weight: 700;
+      margin-top: 3px;
+      line-height: 1.25;
     }
-    .ps-field {
+    .ps-test-type {
+      font-size: 10.5px;
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    /* Generous Name & Section writing lines; Score removed */
+    .ps-student-grid {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+    .ps-write-box {
+      border: 1px solid #000;
+      border-radius: 3px;
+      padding: 5px 8px 10px;
+      min-height: 13mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ps-write-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .ps-write-line {
       border-bottom: 1px solid #000;
-      padding: 4px 2px 2px;
+      height: 6.5mm;
+      width: 100%;
     }
+
     .ps-note {
-      font-size: 10px;
+      font-size: 9.8px;
       border: 1px solid #cbd5e1;
       background: #f8fafc;
       padding: 5px 8px;
-      margin-bottom: 10px;
+      margin-bottom: 9px;
     }
     .ps-cols {
       display: grid;
-      gap: 10mm;
-      margin-top: 6px;
+      gap: 9mm;
+      margin-top: 4px;
     }
     .ps-col {
       display: flex;
       flex-direction: column;
-      gap: 4.2mm;
+      gap: 3.6mm;
     }
     .ps-row {
       display: flex;
       align-items: center;
-      gap: 5px;
-      height: 5.5mm;
+      gap: 5.5px;
+      height: 6.4mm;
     }
     .ps-qnum {
-      width: 18px;
+      width: 20px;
       text-align: right;
       font-size: 10px;
       font-weight: 700;
       margin-right: 2px;
     }
+    /* Enlarged choice bubbles on single sheet */
     .ps-bubble {
-      width: 5mm;
-      height: 5mm;
-      border: 1.3px solid #000;
+      width: 6.2mm;
+      height: 6.2mm;
+      border: 1.5px solid #000;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 8.5px;
+      font-size: 9.2px;
       font-weight: 700;
     }
 
@@ -343,14 +377,14 @@
       width: 215.9mm;
       height: 330.2mm;
       margin: 0 auto;
-      padding: 4mm;
+      padding: 3.5mm;
       background: #fff;
       color: #000;
       border: 1px solid #94a3b8;
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-template-rows: 1fr 1fr;
-      gap: 4mm;
+      gap: 3.5mm;
       font-family: Arial, Helvetica, sans-serif;
     }
     .cut-line-h {
@@ -387,7 +421,7 @@
     .quad-sheet {
       position: relative;
       border: 1px solid #cbd5e1;
-      padding: 8mm 7mm;
+      padding: 12.5mm 4.5mm 12.5mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -397,67 +431,98 @@
       width: 11mm;
       height: 11mm;
     }
-    .quad-sheet .cm-tl { top: 2mm; left: 2mm; }
-    .quad-sheet .cm-tr { top: 2mm; right: 2mm; }
-    .quad-sheet .cm-bl { bottom: 2mm; left: 2mm; }
-    .quad-sheet .cm-br { bottom: 2mm; right: 2mm; }
+    .quad-sheet .cm-tl { top: 1.5mm; left: 1.5mm; }
+    .quad-sheet .cm-tr { top: 1.5mm; right: 1.5mm; }
+    .quad-sheet .cm-bl { bottom: 1.5mm; left: 1.5mm; }
+    .quad-sheet .cm-br { bottom: 1.5mm; right: 1.5mm; }
 
     .q-header {
       text-align: center;
       border-bottom: 1px solid #000;
-      padding-bottom: 3px;
-      margin: 0 8mm 4px;
+      padding-bottom: 2.5px;
+      margin: 0 8.5mm 3px;
     }
-    .q-school { font-size: 8.5px; font-weight: 700; text-transform: uppercase; line-height: 1.15; }
-    .q-sub { font-size: 7.5px; line-height: 1.15; margin-top: 1px; }
-    .q-meta {
+    .q-school {
+      font-size: 8px;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+    .q-subject {
+      font-size: 7.2px;
+      font-weight: 700;
+      line-height: 1.15;
+      margin-top: 1px;
+    }
+    .q-test-type {
+      font-size: 6.8px;
+      line-height: 1.15;
+      margin-top: 0.5px;
+    }
+
+    /* Generous Name & Section boxes on each 4-up sheet; Score removed */
+    .q-student-grid {
       display: grid;
-      grid-template-columns: 1.6fr 1fr;
-      gap: 4px;
-      font-size: 7.5px;
-      margin: 0 8mm 4px;
+      grid-template-columns: 1.75fr 1fr;
+      gap: 3px;
+      margin: 0 7mm 3.5px;
     }
-    .q-field {
+    .q-write-box {
+      border: 0.8px solid #000;
+      border-radius: 2px;
+      padding: 2px 4px 3px;
+      min-height: 8.2mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .q-write-label {
+      font-size: 6.2px;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .q-write-line {
       border-bottom: 0.8px solid #000;
-      padding-bottom: 1px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      height: 4.5mm;
+      width: 100%;
     }
+
     .q-cols {
       display: grid;
-      gap: 3mm;
-      margin: 2px 6mm;
+      gap: 2.2mm;
+      margin: 1px 2mm 0;
       flex: 1;
       align-content: start;
     }
     .q-col {
       display: flex;
       flex-direction: column;
-      gap: 1.4mm;
+      gap: 1.15mm;
     }
     .q-item-row {
       display: flex;
       align-items: center;
-      gap: 2px;
-      height: 3.3mm;
+      gap: 2.2px;
+      height: 4mm;
     }
     .q-num {
-      width: 11px;
+      width: 10.5px;
       text-align: right;
-      font-size: 6.8px;
+      font-size: 6.5px;
       font-weight: 700;
-      margin-right: 1px;
+      margin-right: 0.5px;
     }
+    /* Enlarged choice bubbles on 4-up sheet */
     .q-bubble {
-      width: 3.1mm;
-      height: 3.1mm;
-      border: 0.9px solid #000;
+      width: 3.85mm;
+      height: 3.85mm;
+      border: 0.95px solid #000;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 5.5px;
+      font-size: 5.8px;
       font-weight: 700;
     }
 
@@ -465,7 +530,7 @@
       @page { size: 8.5in 13in; margin: 0; }
       body { background: #fff; padding: 0; }
       .topbar, .no-print, #tabScan, #tabKey, #singleSheetCard { display: none !important; }
-      #tabSheet, #sheetPreviewCard, #fourUpCard { display: block !important; }
+      #tabSheet, #sheetGeneratedOutput, #fourUpCard { display: block !important; }
       .wrap { max-width: none; padding: 0; margin: 0; }
       .card { box-shadow: none; padding: 0; margin: 0; border: none; }
       .sheet-preview-wrap { background: #fff; padding: 0; margin: 0; overflow: visible; }
@@ -672,14 +737,19 @@
 
             <div class="ps-header">
               <div class="ps-school" id="psSchoolName"></div>
-              <div class="ps-sub" id="psSubTitle"></div>
+              <div class="ps-subject" id="psSubjectLine"></div>
+              <div class="ps-test-type" id="psTestTypeLine"></div>
             </div>
 
-            <div class="ps-meta">
-              <div class="ps-field"><strong>Student Name:</strong></div>
-              <div class="ps-field"><strong>Score:</strong> _________ / <span id="psTotalLabel"></span></div>
-              <div class="ps-field"><strong>Subject / Test:</strong> <span id="psSubjectTestMeta"></span></div>
-              <div class="ps-field"><strong>Section:</strong></div>
+            <div class="ps-student-grid">
+              <div class="ps-write-box">
+                <div class="ps-write-label">Name (Last Name, First Name, Middle Initial)</div>
+                <div class="ps-write-line"></div>
+              </div>
+              <div class="ps-write-box">
+                <div class="ps-write-label">Section</div>
+                <div class="ps-write-line"></div>
+              </div>
             </div>
 
             <div class="ps-note">
@@ -1114,14 +1184,19 @@
 
         <div class="q-header">
           <div class="q-school">${escapeHtml(cfg.school)}</div>
-          <div class="q-sub">${escapeHtml(cfg.subject)} • ${escapeHtml(cfg.testType)} (${cfg.count} Items)</div>
+          <div class="q-subject">${escapeHtml(cfg.subject)}</div>
+          <div class="q-test-type">${escapeHtml(cfg.testType)} (${cfg.count} Items)</div>
         </div>
 
-        <div class="q-meta">
-          <div class="q-field"><strong>Name:</strong></div>
-          <div class="q-field"><strong>Score:</strong> ____/${cfg.count}</div>
-          <div class="q-field"><strong>Test:</strong> ${escapeHtml(cfg.testType)}</div>
-          <div class="q-field"><strong>Sec:</strong></div>
+        <div class="q-student-grid">
+          <div class="q-write-box">
+            <div class="q-write-label">Name</div>
+            <div class="q-write-line"></div>
+          </div>
+          <div class="q-write-box">
+            <div class="q-write-label">Section</div>
+            <div class="q-write-line"></div>
+          </div>
         </div>
 
         <div class="q-cols" style="grid-template-columns: repeat(${colSizes.length}, 1fr);">${colsHtml}</div>
@@ -1145,9 +1220,8 @@
 
     // Single sheet preview
     document.getElementById("psSchoolName").innerText = cfg.school;
-    document.getElementById("psSubTitle").innerText = `${cfg.subject} • ${cfg.testType} (${cfg.count} Items)`;
-    document.getElementById("psSubjectTestMeta").innerText = `${cfg.subject} — ${cfg.testType}`;
-    document.getElementById("psTotalLabel").innerText = cfg.count;
+    document.getElementById("psSubjectLine").innerText = cfg.subject;
+    document.getElementById("psTestTypeLine").innerText = `${cfg.testType} • ${cfg.count} Items`;
     const singleColsEl = document.getElementById("psColsContainer");
     singleColsEl.style.gridTemplateColumns = `repeat(${colSizes.length}, 1fr)`;
     singleColsEl.innerHTML = buildSingleSheetColumnsHtml(cfg.count, colSizes);
