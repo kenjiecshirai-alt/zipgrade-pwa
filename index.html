@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
-  <title>ZipGrade Teacher Scanner</title>
-  <style>
+  <title>DRANHS ZipGrade System</title>
+  <style id="coreStyles">
     :root {
       --primary: #2563eb;
       --bg: #f1f5f9;
@@ -30,7 +30,7 @@
     .topbar {
       background: #1e293b;
       color: #fff;
-      padding: 14px 16px;
+      padding: 14px 16px 0;
       position: sticky;
       top: 0;
       z-index: 20;
@@ -38,7 +38,28 @@
     .topbar-title { font-size: 17px; font-weight: 700; }
     .topbar-sub { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
 
-    .wrap { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .nav-tab {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.1);
+      color: #cbd5e1;
+      border: none;
+      border-radius: 8px 8px 0 0;
+      padding: 10px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .wrap { max-width: 820px; margin: 0 auto; padding: 14px; }
     .card {
       background: var(--card);
       border-radius: 12px;
@@ -47,6 +68,7 @@
       margin-bottom: 14px;
     }
     h3 { margin: 0 0 10px 0; font-size: 16px; }
+    h4 { margin: 0 0 8px 0; font-size: 14px; }
     label { display: block; font-size: 13px; font-weight: 700; margin: 10px 0 5px; }
     input[type="text"], input[type="number"], select {
       width: 100%;
@@ -223,86 +245,465 @@
     .hidden { display: none !important; }
     .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
   </style>
+
+  <style id="sheetStyles">
+    .sheet-preview-wrap {
+      overflow-x: auto;
+      background: #e2e8f0;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    .print-sheet {
+      position: relative;
+      width: 190mm;
+      min-height: 268mm;
+      margin: 0 auto;
+      padding: 14mm 12mm;
+      background: #fff;
+      color: #000;
+      border: 1px solid #94a3b8;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .corner-mark {
+      position: absolute;
+      width: 11mm;
+      height: 11mm;
+      background: #000;
+    }
+    .cm-tl { top: 4mm; left: 4mm; }
+    .cm-tr { top: 4mm; right: 4mm; }
+    .cm-bl { bottom: 4mm; left: 4mm; }
+    .cm-br { bottom: 4mm; right: 4mm; }
+
+    .ps-header {
+      text-align: center;
+      border-bottom: 1.5px solid #000;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+    .ps-school { font-size: 13px; font-weight: 700; text-transform: uppercase; }
+    .ps-sub { font-size: 10px; margin-top: 2px; }
+    .ps-meta {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 8px;
+      font-size: 11px;
+      margin-bottom: 8px;
+    }
+    .ps-field {
+      border-bottom: 1px solid #000;
+      padding: 4px 2px 2px;
+    }
+    .ps-note {
+      font-size: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      padding: 5px 8px;
+      margin-bottom: 10px;
+    }
+    .ps-cols {
+      display: grid;
+      gap: 10mm;
+      margin-top: 6px;
+    }
+    .ps-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4.2mm;
+    }
+    .ps-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: 5.5mm;
+    }
+    .ps-qnum {
+      width: 18px;
+      text-align: right;
+      font-size: 10px;
+      font-weight: 700;
+      margin-right: 2px;
+    }
+    .ps-bubble {
+      width: 5mm;
+      height: 5mm;
+      border: 1.3px solid #000;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+
+    /* Long Bond (8.5 x 13 in = 215.9mm x 330.2mm) 4-Up Layout with System Cut Lines */
+    .long-bond-sheet {
+      position: relative;
+      width: 215.9mm;
+      height: 330.2mm;
+      margin: 0 auto;
+      padding: 4mm;
+      background: #fff;
+      color: #000;
+      border: 1px solid #94a3b8;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 4mm;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .cut-line-h {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      border-top: 1.5px dashed #dc2626;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .cut-line-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      border-left: 1.5px dashed #dc2626;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .cut-badge {
+      position: absolute;
+      top: calc(50% - 8px);
+      left: 6px;
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+      font-size: 8px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 3px;
+      z-index: 6;
+    }
+    .quad-sheet {
+      position: relative;
+      border: 1px solid #cbd5e1;
+      padding: 8mm 7mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .quad-sheet .corner-mark {
+      width: 11mm;
+      height: 11mm;
+    }
+    .quad-sheet .cm-tl { top: 2mm; left: 2mm; }
+    .quad-sheet .cm-tr { top: 2mm; right: 2mm; }
+    .quad-sheet .cm-bl { bottom: 2mm; left: 2mm; }
+    .quad-sheet .cm-br { bottom: 2mm; right: 2mm; }
+
+    .q-header {
+      text-align: center;
+      border-bottom: 1px solid #000;
+      padding-bottom: 3px;
+      margin: 0 8mm 4px;
+    }
+    .q-school { font-size: 8.5px; font-weight: 700; text-transform: uppercase; line-height: 1.15; }
+    .q-sub { font-size: 7.5px; line-height: 1.15; margin-top: 1px; }
+    .q-meta {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 4px;
+      font-size: 7.5px;
+      margin: 0 8mm 4px;
+    }
+    .q-field {
+      border-bottom: 0.8px solid #000;
+      padding-bottom: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .q-cols {
+      display: grid;
+      gap: 3mm;
+      margin: 2px 6mm;
+      flex: 1;
+      align-content: start;
+    }
+    .q-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.4mm;
+    }
+    .q-item-row {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 3.3mm;
+    }
+    .q-num {
+      width: 11px;
+      text-align: right;
+      font-size: 6.8px;
+      font-weight: 700;
+      margin-right: 1px;
+    }
+    .q-bubble {
+      width: 3.1mm;
+      height: 3.1mm;
+      border: 0.9px solid #000;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 5.5px;
+      font-weight: 700;
+    }
+
+    @media print {
+      @page { size: 8.5in 13in; margin: 0; }
+      body { background: #fff; padding: 0; }
+      .topbar, .no-print, #tabScan, #tabKey, #singleSheetCard { display: none !important; }
+      #tabSheet, #sheetPreviewCard, #fourUpCard { display: block !important; }
+      .wrap { max-width: none; padding: 0; margin: 0; }
+      .card { box-shadow: none; padding: 0; margin: 0; border: none; }
+      .sheet-preview-wrap { background: #fff; padding: 0; margin: 0; overflow: visible; }
+      .long-bond-sheet { border: none; margin: 0 auto; }
+    }
+  </style>
 </head>
 <body>
 
 <div class="topbar">
-  <div class="topbar-title">ZipGrade Mobile Checker</div>
-  <div class="topbar-sub">Auto 4-Corner Lock • Solid-Shade Top-to-Bottom Scanner</div>
+  <div class="topbar-title">DRANHS ZipGrade Suite</div>
+  <div class="topbar-sub">Auto-Scanner • Answer Key Creator • 4-Up Long Bond Generator</div>
+  <div class="nav-tabs">
+    <button type="button" class="nav-tab active" id="navScan" onclick="switchTab('scan')">1. Scan & Grade</button>
+    <button type="button" class="nav-tab" id="navKey" onclick="switchTab('key')">2. Answer Keys</button>
+    <button type="button" class="nav-tab" id="navSheet" onclick="switchTab('sheet')">3. Generate Sheet</button>
+  </div>
 </div>
 
 <div class="wrap">
 
-  <div class="card">
-    <h3>1. Select Subject & Answer Key</h3>
-    <div class="row">
-      <div class="col">
-        <label>Subject</label>
-        <select id="subjectSelect" onchange="onSubjectChange()"></select>
+  <!-- ==================== TAB 1: SCAN & GRADE ==================== -->
+  <div id="tabScan">
+    <div class="card">
+      <h3>Select Subject & Answer Key</h3>
+      <div class="row">
+        <div class="col">
+          <label>Subject</label>
+          <select id="subjectSelect" onchange="onSubjectChange()"></select>
+        </div>
+        <div class="col">
+          <label>Test / Answer Key</label>
+          <select id="keySelect" onchange="onKeyChange()"></select>
+        </div>
       </div>
-      <div class="col">
-        <label>Test / Answer Key</label>
-        <select id="keySelect" onchange="onKeyChange()"></select>
-      </div>
-    </div>
-    <div id="keyBanner" class="banner hidden"></div>
+      <div id="keyBanner" class="banner hidden"></div>
 
-    <div class="row">
-      <div class="col">
-        <label>Section</label>
-        <input type="text" id="sectionInput" placeholder="e.g., 11 - STEM A" oninput="updateBanner()">
-      </div>
-      <div class="col">
-        <label>Student Name</label>
-        <input type="text" id="studentNameInput" placeholder="e.g., DELA CRUZ, JUAN M.">
-      </div>
-    </div>
-  </div>
-
-  <div class="card" id="scannerCard">
-    <h3>2. Auto-Align 4 Corners & Scan</h3>
-    <div class="row">
-      <button type="button" id="startCamBtn" onclick="startCamera()">Open Rear Camera</button>
-      <button type="button" class="secondary" id="rearmAutoBtn" onclick="rearmAutoScan()" disabled>Scan Another Sheet</button>
-      <button type="button" class="secondary" id="stopCamBtn" onclick="stopCamera()" disabled>Stop Camera</button>
-    </div>
-
-    <div class="camera-box">
-      <video id="cameraVideo" playsinline autoplay muted></video>
-      <div class="guide-overlay" id="guideOverlay">
-        <div class="corner-box cb-tl" id="boxTL"></div>
-        <div class="corner-box cb-tr" id="boxTR"></div>
-        <div class="corner-box cb-bl" id="boxBL"></div>
-        <div class="corner-box cb-br" id="boxBR"></div>
-      </div>
-      <div class="auto-badge" id="autoBadge">Turn on camera to auto-align 4 corners</div>
-    </div>
-
-    <div class="row" style="margin-top: 10px; align-items: center;">
-      <div class="col">
-        <label style="margin-top:0;">Shade Contrast Cutoff (25–90)</label>
-        <input type="number" id="contrastInput" min="25" max="90" value="48" onchange="rescanCapturedImage()">
-      </div>
-      <div class="col">
-        <div class="hint">
-          Align the 4 larger dark corner squares inside the 4 corner boxes. Only solidly shaded bubbles count; <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
+      <div class="row">
+        <div class="col">
+          <label>Section</label>
+          <input type="text" id="sectionInput" placeholder="e.g., 11 - STEM A" oninput="updateBanner()">
+        </div>
+        <div class="col">
+          <label>Student Name</label>
+          <input type="text" id="studentNameInput" placeholder="e.g., DELA CRUZ, JUAN M.">
         </div>
       </div>
     </div>
 
-    <canvas id="scanCanvas"></canvas>
-    <div id="scanStatus" class="hint"></div>
+    <div class="card">
+      <h3>Auto-Align 4 Corners & Scan</h3>
+      <div class="row">
+        <button type="button" id="startCamBtn" onclick="startCamera()">Open Rear Camera</button>
+        <button type="button" class="secondary" id="rearmAutoBtn" onclick="rearmAutoScan()" disabled>Scan Another Sheet</button>
+        <button type="button" class="secondary" id="stopCamBtn" onclick="stopCamera()" disabled>Stop Camera</button>
+      </div>
+
+      <div class="camera-box">
+        <video id="cameraVideo" playsinline autoplay muted></video>
+        <div class="guide-overlay" id="guideOverlay">
+          <div class="corner-box cb-tl" id="boxTL"></div>
+          <div class="corner-box cb-tr" id="boxTR"></div>
+          <div class="corner-box cb-bl" id="boxBL"></div>
+          <div class="corner-box cb-br" id="boxBR"></div>
+        </div>
+        <div class="auto-badge" id="autoBadge">Turn on camera to auto-align 4 corners</div>
+      </div>
+
+      <div class="row" style="margin-top: 10px; align-items: center;">
+        <div class="col">
+          <label style="margin-top:0;">Shade Contrast Cutoff (25–90)</label>
+          <input type="number" id="contrastInput" min="25" max="90" value="48" onchange="rescanCapturedImage()">
+        </div>
+        <div class="col">
+          <div class="hint">
+            Fit the 4 dark corner squares inside the 4 corner boxes. Only solidly shaded bubbles count; <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
+          </div>
+        </div>
+      </div>
+
+      <canvas id="scanCanvas"></canvas>
+      <div id="scanStatus" class="hint"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h3 style="margin:0;">Verify / Edit Answers (<span id="itemCountLabel">0</span> Items)</h3>
+        <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearAllAnswers()">Clear All</button>
+      </div>
+      <div class="hint">Tap a bubble to toggle it, or type 1=A, 2=B, 3=C, 4=D, 5=E. Items with 2+ shaded bubbles are marked as a mistake.</div>
+      <div id="bubbleList" class="bubble-list"></div>
+      <button type="button" class="success" id="saveGradeBtn" style="width:100%; margin-top:12px;" onclick="submitGrade()">Check & Save Score to Google Sheets</button>
+      <div id="resultAlert" class="alert hidden"></div>
+    </div>
   </div>
 
-  <div class="card" id="answersCard">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-      <h3 style="margin:0;">3. Verify / Edit Answers (<span id="itemCountLabel">0</span> Items)</h3>
-      <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearAllAnswers()">Clear All</button>
+  <!-- ==================== TAB 2: ANSWER KEY CREATOR ==================== -->
+  <div id="tabKey" class="hidden">
+    <div class="card">
+      <h3>Create / Update Subject & Answer Key</h3>
+      <div class="row">
+        <div class="col">
+          <label>Subject Name</label>
+          <input type="text" id="akSubjectInput" list="subjectSuggestions" placeholder="e.g., General Mathematics">
+          <datalist id="subjectSuggestions"></datalist>
+        </div>
+        <div class="col">
+          <label>Test / Quiz Name</label>
+          <input type="text" id="akTestTypeInput" placeholder="e.g., Term 1 - Summative Test 1">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Number of Items</label>
+          <select id="akItemCountSelect" onchange="renderAnswerKeyBuilder()">
+            <option value="20">20 Items</option>
+            <option value="30">30 Items</option>
+            <option value="40">40 Items</option>
+            <option value="50">50 Items</option>
+            <option value="60" selected>60 Items</option>
+          </select>
+        </div>
+        <div class="col" style="display:flex; align-items:flex-end;">
+          <button type="button" class="secondary" style="width:100%;" onclick="clearKeyBuilder()">Clear Key Selections</button>
+        </div>
+      </div>
+
+      <div class="hint">Tap A–E or type 1=A, 2=B, 3=C, 4=D, 5=E for each item, then save to Google Sheets.</div>
+      <div id="akBubbleList" class="bubble-list"></div>
+
+      <button type="button" class="success" id="saveKeyBtn" style="width:100%; margin-top:12px;" onclick="saveNewAnswerKey()">Save Answer Key to Google Sheets</button>
+      <div id="keySaveAlert" class="alert hidden"></div>
     </div>
-    <div class="hint">Tap a bubble to toggle it, or type 1=A, 2=B, 3=C, 4=D, 5=E. Items with 2+ shaded bubbles are marked as a mistake.</div>
-    <div id="bubbleList" class="bubble-list"></div>
-    <button type="button" class="success" id="saveGradeBtn" style="width:100%; margin-top:12px;" onclick="submitGrade()">Check & Save Score to Google Sheets</button>
-    <div id="resultAlert" class="alert hidden"></div>
+  </div>
+
+  <!-- ==================== TAB 3: GENERATE ANSWER SHEET ==================== -->
+  <div id="tabSheet" class="hidden">
+    <div class="card no-print">
+      <h3>Answer Sheet Details (Required Before Generating)</h3>
+
+      <div class="row">
+        <div class="col">
+          <label>Name of School *</label>
+          <input type="text" id="sheetSchoolInput" value="Daniel R. Aguinaldo National High School" placeholder="Enter school name">
+        </div>
+        <div class="col">
+          <label>Subject *</label>
+          <input type="text" id="sheetSubjectInput" list="subjectSuggestions" value="General Mathematics" placeholder="Enter subject">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label>Type of Test (3 Terms: 2 Summative + 1 Term Test Each) *</label>
+          <select id="sheetTestTypeSelect" onchange="onSheetTestTypeChange()">
+            <option value="Term 1 - Summative Test 1">Term 1 - Summative Test 1</option>
+            <option value="Term 1 - Summative Test 2">Term 1 - Summative Test 2</option>
+            <option value="Term 1 - Term Test">Term 1 - Term Test</option>
+            <option value="Term 2 - Summative Test 1">Term 2 - Summative Test 1</option>
+            <option value="Term 2 - Summative Test 2">Term 2 - Summative Test 2</option>
+            <option value="Term 2 - Term Test">Term 2 - Term Test</option>
+            <option value="Term 3 - Summative Test 1">Term 3 - Summative Test 1</option>
+            <option value="Term 3 - Summative Test 2">Term 3 - Summative Test 2</option>
+            <option value="Term 3 - Term Test">Term 3 - Term Test</option>
+            <option value="Others">Others (Custom Test Name)</option>
+          </select>
+        </div>
+        <div class="col">
+          <label>Number of Items *</label>
+          <select id="sheetItemCountSelect">
+            <option value="20">20 Items (2 Columns)</option>
+            <option value="30">30 Items (2 Columns)</option>
+            <option value="40">40 Items (2 Columns)</option>
+            <option value="50">50 Items (3 Columns)</option>
+            <option value="60" selected>60 Items (3 Columns)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="customTestTypeWrap" class="hidden">
+        <label>Custom Test Type / Name *</label>
+        <input type="text" id="sheetCustomTestInput" placeholder="e.g., Diagnostic Test, Performance Task 1, Long Quiz">
+      </div>
+
+      <div class="row" style="margin-top: 14px;">
+        <button type="button" onclick="generateValidatedSheet()">Generate Answer Sheet</button>
+        <button type="button" class="success" id="downloadFourUpBtn" onclick="downloadFourUpHtml()" disabled>Download 4-Up Sheet HTML</button>
+        <button type="button" class="secondary" id="printSheetBtn" onclick="printValidatedSheet()" disabled>Print Long Bond (100%)</button>
+      </div>
+      <div id="sheetFormAlert" class="alert hidden"></div>
+      <div class="hint">The 4-Up Long Bond layout below shows the exact cut lines where the four answer sheets are separated for scanning.</div>
+    </div>
+
+    <div id="sheetGeneratedOutput" class="hidden">
+      <div class="card" id="singleSheetCard">
+        <h4>Single Answer Sheet Preview</h4>
+        <div class="sheet-preview-wrap">
+          <div class="print-sheet" id="printableSheetBox">
+            <div class="corner-mark cm-tl"></div>
+            <div class="corner-mark cm-tr"></div>
+            <div class="corner-mark cm-bl"></div>
+            <div class="corner-mark cm-br"></div>
+
+            <div class="ps-header">
+              <div class="ps-school" id="psSchoolName"></div>
+              <div class="ps-sub" id="psSubTitle"></div>
+            </div>
+
+            <div class="ps-meta">
+              <div class="ps-field"><strong>Student Name:</strong></div>
+              <div class="ps-field"><strong>Score:</strong> _________ / <span id="psTotalLabel"></span></div>
+              <div class="ps-field"><strong>Subject / Test:</strong> <span id="psSubjectTestMeta"></span></div>
+              <div class="ps-field"><strong>Section:</strong></div>
+            </div>
+
+            <div class="ps-note">
+              <strong>SHADING GUIDE:</strong> Shade the circle completely using dark pencil or black/blue pen. Shading <strong>two or more circles</strong> on the same item automatically marks that item as a <strong>mistake (0 pts)</strong>.
+            </div>
+
+            <div class="ps-cols" id="psColsContainer"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="fourUpCard">
+        <h4>Long Bond (8.5 × 13 in) — 4 Answer Sheets With System Cut Lines</h4>
+        <div class="hint no-print">Red dashed lines show where the system marks cut lines between the four sheets so each sheet keeps all four corner registration squares intact.</div>
+        <div class="sheet-preview-wrap">
+          <div class="long-bond-sheet" id="longBondFourUpBox">
+            <div class="cut-line-h"></div>
+            <div class="cut-line-v"></div>
+            <div class="cut-badge">CUT LINE</div>
+            <div id="fourUpQuadsContainer" style="display:contents;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
 </div>
@@ -317,6 +718,10 @@
   let appData = { subjects: [], keys: [] };
   let studentAnswers = {};
   let mistakeItems = new Set();
+  let newKeyAnswers = {};
+  let isSheetGenerated = false;
+  let lastGeneratedCfg = null;
+
   let mediaStream = null;
   let capturedImage = null;
   let watchTimer = null;
@@ -325,6 +730,18 @@
 
   const workCanvas = document.createElement("canvas");
   const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
+
+  function switchTab(tab) {
+    document.getElementById("tabScan").classList.toggle("hidden", tab !== "scan");
+    document.getElementById("tabKey").classList.toggle("hidden", tab !== "key");
+    document.getElementById("tabSheet").classList.toggle("hidden", tab !== "sheet");
+
+    document.getElementById("navScan").classList.toggle("active", tab === "scan");
+    document.getElementById("navKey").classList.toggle("active", tab === "key");
+    document.getElementById("navSheet").classList.toggle("active", tab === "sheet");
+
+    if (tab !== "scan") stopCamera();
+  }
 
   function getColumnSizes(count) {
     if (count === 20) return [10, 10];
@@ -383,9 +800,15 @@
         keys: data.keys || []
       };
       renderSubjectDropdown();
+      renderSubjectSuggestions();
     } catch (err) {
-      showAlert("Could not load subjects/keys from Google Sheets. Make sure the Web App is deployed to Anyone.", false);
+      showAlert("resultAlert", "Could not load subjects/keys from Google Sheets. Check Apps Script deployment.", false);
     }
+  }
+
+  function renderSubjectSuggestions() {
+    const dl = document.getElementById("subjectSuggestions");
+    dl.innerHTML = appData.subjects.map(s => `<option value="${escapeHtml(s)}">`).join("");
   }
 
   function renderSubjectDropdown() {
@@ -397,7 +820,7 @@
       return;
     }
     appData.subjects.forEach(s => {
-      sel.innerHTML += `<option value="${s}">${s}</option>`;
+      sel.innerHTML += `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`;
     });
     onSubjectChange();
   }
@@ -413,7 +836,7 @@
       return;
     }
     matching.forEach(k => {
-      keySel.innerHTML += `<option value="${k.testType}">${k.testType} (${k.numItems} items)</option>`;
+      keySel.innerHTML += `<option value="${escapeHtml(k.testType)}">${escapeHtml(k.testType)} (${k.numItems} items)</option>`;
     });
     onKeyChange();
   }
@@ -443,9 +866,7 @@
         </div>`;
     }
 
-    if (capturedImage) {
-      rescanCapturedImage();
-    }
+    if (capturedImage) rescanCapturedImage();
   }
 
   function setRowState(q, shadedLetters, isMistake) {
@@ -482,36 +903,25 @@
     }
   }
 
-  function clearRow(q) {
-    setRowState(q, [], false);
-  }
-
-  function setAnswer(q, letter) {
-    setRowState(q, [letter], false);
-  }
+  function clearRow(q) { setRowState(q, [], false); }
+  function setAnswer(q, letter) { setRowState(q, [letter], false); }
 
   function toggleBubble(q, letter) {
     const currentShaded = CHOICES.filter(c => {
       const el = document.getElementById(`b_q${q}_${c}`);
       return el && (el.classList.contains("shaded") || el.classList.contains("mistake-bubble"));
     });
-
     const nextShaded = currentShaded.includes(letter)
       ? currentShaded.filter(c => c !== letter)
       : [...currentShaded, letter];
-
     setRowState(q, nextShaded, nextShaded.length > 1);
   }
 
   function onNumInput(q, inp) {
     const val = inp.value.trim().toUpperCase();
     if (!val || val === "ERR") return clearRow(q);
-    if (NUM_TO_LETTER[val]) {
-      setAnswer(q, NUM_TO_LETTER[val]);
-    } else {
-      inp.value = "";
-      clearRow(q);
-    }
+    if (NUM_TO_LETTER[val]) setAnswer(q, NUM_TO_LETTER[val]);
+    else { inp.value = ""; clearRow(q); }
   }
 
   function clearAllAnswers() {
@@ -519,17 +929,330 @@
     mistakeItems.clear();
     const keyObj = getActiveKey();
     const total = keyObj ? keyObj.numItems : 0;
+    for (let q = 1; q <= total; q++) clearRow(q);
+  }
+
+  /* ==================== ANSWER KEY CREATOR LOGIC ==================== */
+  function renderAnswerKeyBuilder() {
+    const total = parseInt(document.getElementById("akItemCountSelect").value, 10) || 60;
+    const list = document.getElementById("akBubbleList");
+    list.innerHTML = "";
+    const preserved = { ...newKeyAnswers };
+    newKeyAnswers = {};
+
     for (let q = 1; q <= total; q++) {
-      clearRow(q);
+      const bubbles = CHOICES.map(ch =>
+        `<span class="bubble" id="ak_b_q${q}_${ch}" onclick="toggleKeyBubble(${q}, '${ch}')">${ch}</span>`
+      ).join("");
+      list.innerHTML += `
+        <div class="item-row">
+          <div class="item-left">
+            <span class="q-label">${q}.</span>
+            ${bubbles}
+          </div>
+          <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="ak_n_q${q}" placeholder="1-5" oninput="onKeyNumInput(${q}, this)">
+        </div>`;
+      if (preserved[q]) setKeyAnswer(q, preserved[q]);
     }
   }
 
+  function setKeyAnswer(q, letter) {
+    CHOICES.forEach(c => {
+      const el = document.getElementById(`ak_b_q${q}_${c}`);
+      if (el) el.classList.toggle("shaded", c === letter);
+    });
+    const inp = document.getElementById(`ak_n_q${q}`);
+    if (letter) {
+      newKeyAnswers[q] = letter;
+      if (inp) inp.value = LETTER_TO_NUM[letter] || "";
+    } else {
+      delete newKeyAnswers[q];
+      if (inp) inp.value = "";
+    }
+  }
+
+  function toggleKeyBubble(q, letter) {
+    setKeyAnswer(q, newKeyAnswers[q] === letter ? "" : letter);
+  }
+
+  function onKeyNumInput(q, inp) {
+    const val = inp.value.trim();
+    if (NUM_TO_LETTER[val]) setKeyAnswer(q, NUM_TO_LETTER[val]);
+    else setKeyAnswer(q, "");
+  }
+
+  function clearKeyBuilder() {
+    newKeyAnswers = {};
+    renderAnswerKeyBuilder();
+  }
+
+  async function saveNewAnswerKey() {
+    const subject = document.getElementById("akSubjectInput").value.trim();
+    const testType = document.getElementById("akTestTypeInput").value.trim();
+    const numItems = parseInt(document.getElementById("akItemCountSelect").value, 10) || 60;
+
+    if (!subject || !testType) {
+      return alert("Enter both Subject Name and Test / Quiz Name.");
+    }
+
+    const answers = [];
+    let missing = 0;
+    for (let q = 1; q <= numItems; q++) {
+      const ans = newKeyAnswers[q] || "";
+      if (!ans) missing++;
+      answers.push(ans);
+    }
+
+    if (missing > 0) {
+      const ok = confirm(`${missing} item(s) have no answer selected. Save answer key anyway?`);
+      if (!ok) return;
+    }
+
+    const btn = document.getElementById("saveKeyBtn");
+    btn.disabled = true;
+    btn.innerText = "Saving Answer Key...";
+
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "saveAnswerKey",
+          subject,
+          testType,
+          numItems,
+          answers
+        })
+      });
+      const result = await res.json();
+      if (!result.success) throw new Error(result.error || "Failed to save answer key.");
+
+      showAlert("keySaveAlert", `Saved Answer Key: ${subject} — ${testType} (${numItems} items).`, true);
+      await loadInitialData();
+      document.getElementById("subjectSelect").value = subject;
+      onSubjectChange();
+      document.getElementById("keySelect").value = testType;
+      onKeyChange();
+    } catch (err) {
+      showAlert("keySaveAlert", "Error saving answer key: " + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "Save Answer Key to Google Sheets";
+    }
+  }
+
+  /* ==================== ANSWER SHEET & 4-UP LONG BOND GENERATOR ==================== */
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function onSheetTestTypeChange() {
+    const sel = document.getElementById("sheetTestTypeSelect").value;
+    const customWrap = document.getElementById("customTestTypeWrap");
+    customWrap.classList.toggle("hidden", sel !== "Others");
+    if (sel !== "Others") {
+      document.getElementById("sheetCustomTestInput").value = "";
+    }
+  }
+
+  function getValidatedSheetConfig() {
+    const school = document.getElementById("sheetSchoolInput").value.trim();
+    const subject = document.getElementById("sheetSubjectInput").value.trim();
+    const selectedTest = document.getElementById("sheetTestTypeSelect").value;
+    const customTest = document.getElementById("sheetCustomTestInput").value.trim();
+    const count = parseInt(document.getElementById("sheetItemCountSelect").value, 10) || 60;
+
+    if (!school) {
+      return { error: "Please enter the Name of School before generating the answer sheet." };
+    }
+    if (!subject) {
+      return { error: "Please enter the Subject before generating the answer sheet." };
+    }
+    if (selectedTest === "Others" && !customTest) {
+      return { error: "Please enter the custom Test Type / Name under Others." };
+    }
+
+    const testType = selectedTest === "Others" ? customTest : selectedTest;
+    return { school, subject, testType, count };
+  }
+
+  function buildSingleSheetColumnsHtml(count, colSizes) {
+    let qNum = 1;
+    return colSizes.map(rowsInCol => {
+      let rowsHtml = "";
+      for (let r = 0; r < rowsInCol && qNum <= count; r++) {
+        const currentQ = qNum++;
+        rowsHtml += `<div class="ps-row"><span class="ps-qnum">${currentQ}.</span>` +
+          CHOICES.map(c => `<span class="ps-bubble">${c}</span>`).join("") + `</div>`;
+      }
+      return `<div class="ps-col">${rowsHtml}</div>`;
+    }).join("");
+  }
+
+  function buildQuadSheetHtml(cfg, quadIndex, colSizes) {
+    let qNum = 1;
+    const colsHtml = colSizes.map(rowsInCol => {
+      let rowsHtml = "";
+      for (let r = 0; r < rowsInCol && qNum <= cfg.count; r++) {
+        const currentQ = qNum++;
+        rowsHtml += `<div class="q-item-row"><span class="q-num">${currentQ}.</span>` +
+          CHOICES.map(c => `<span class="q-bubble">${c}</span>`).join("") + `</div>`;
+      }
+      return `<div class="q-col">${rowsHtml}</div>`;
+    }).join("");
+
+    return `
+      <div class="quad-sheet" data-sheet-slot="${quadIndex + 1}">
+        <div class="corner-mark cm-tl"></div>
+        <div class="corner-mark cm-tr"></div>
+        <div class="corner-mark cm-bl"></div>
+        <div class="corner-mark cm-br"></div>
+
+        <div class="q-header">
+          <div class="q-school">${escapeHtml(cfg.school)}</div>
+          <div class="q-sub">${escapeHtml(cfg.subject)} • ${escapeHtml(cfg.testType)} (${cfg.count} Items)</div>
+        </div>
+
+        <div class="q-meta">
+          <div class="q-field"><strong>Name:</strong></div>
+          <div class="q-field"><strong>Score:</strong> ____/${cfg.count}</div>
+          <div class="q-field"><strong>Test:</strong> ${escapeHtml(cfg.testType)}</div>
+          <div class="q-field"><strong>Sec:</strong></div>
+        </div>
+
+        <div class="q-cols" style="grid-template-columns: repeat(${colSizes.length}, 1fr);">${colsHtml}</div>
+      </div>`;
+  }
+
+  function generateValidatedSheet() {
+    const cfg = getValidatedSheetConfig();
+    if (cfg.error) {
+      isSheetGenerated = false;
+      lastGeneratedCfg = null;
+      document.getElementById("printSheetBtn").disabled = true;
+      document.getElementById("downloadFourUpBtn").disabled = true;
+      document.getElementById("sheetGeneratedOutput").classList.add("hidden");
+      showAlert("sheetFormAlert", cfg.error, false);
+      return;
+    }
+
+    document.getElementById("sheetFormAlert").classList.add("hidden");
+    const colSizes = getColumnSizes(cfg.count);
+
+    // Single sheet preview
+    document.getElementById("psSchoolName").innerText = cfg.school;
+    document.getElementById("psSubTitle").innerText = `${cfg.subject} • ${cfg.testType} (${cfg.count} Items)`;
+    document.getElementById("psSubjectTestMeta").innerText = `${cfg.subject} — ${cfg.testType}`;
+    document.getElementById("psTotalLabel").innerText = cfg.count;
+    const singleColsEl = document.getElementById("psColsContainer");
+    singleColsEl.style.gridTemplateColumns = `repeat(${colSizes.length}, 1fr)`;
+    singleColsEl.innerHTML = buildSingleSheetColumnsHtml(cfg.count, colSizes);
+
+    // Long Bond 4-up preview with system cut lines
+    const quadsContainer = document.getElementById("fourUpQuadsContainer");
+    quadsContainer.innerHTML = [0, 1, 2, 3].map(i => buildQuadSheetHtml(cfg, i, colSizes)).join("");
+
+    isSheetGenerated = true;
+    lastGeneratedCfg = cfg;
+    document.getElementById("printSheetBtn").disabled = false;
+    document.getElementById("downloadFourUpBtn").disabled = false;
+    document.getElementById("sheetGeneratedOutput").classList.remove("hidden");
+  }
+
+  function downloadFourUpHtml() {
+    if (!isSheetGenerated || !lastGeneratedCfg) {
+      generateValidatedSheet();
+      if (!isSheetGenerated) return;
+    }
+
+    const sheetCss = document.getElementById("sheetStyles").textContent;
+    const fourUpHtml = document.getElementById("longBondFourUpBox").outerHTML;
+    const safeSlug = `${lastGeneratedCfg.subject}-${lastGeneratedCfg.testType}-${lastGeneratedCfg.count}items`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    const standaloneDoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(lastGeneratedCfg.school)} — 4-Up Long Bond Answer Sheets</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #e2e8f0;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .toolbar {
+      max-width: 215.9mm;
+      margin: 0 auto 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .toolbar button {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    ${sheetCss}
+    @media print {
+      @page { size: 8.5in 13in; margin: 0; }
+      body { padding: 0; background: #fff; }
+      .toolbar { display: none; }
+      .long-bond-sheet { border: none; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span><strong>${escapeHtml(lastGeneratedCfg.school)}</strong> • ${escapeHtml(lastGeneratedCfg.subject)} • ${escapeHtml(lastGeneratedCfg.testType)}</span>
+    <button onclick="window.print()">Print Long Bond (8.5 × 13 in, 100%)</button>
+  </div>
+  ${fourUpHtml}
+</body>
+</html>`;
+
+    const blob = new Blob([standaloneDoc], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `4up-longbond-${safeSlug || "answer-sheet"}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function printValidatedSheet() {
+    const cfg = getValidatedSheetConfig();
+    if (cfg.error || !isSheetGenerated) {
+      generateValidatedSheet();
+      if (!isSheetGenerated) return;
+    }
+    window.print();
+  }
+
+  /* ==================== AUTO 4-CORNER CAMERA SCANNER ==================== */
   function setCornerBoxesLocked(locked) {
     ["boxTL", "boxTR", "boxBL", "boxBR"].forEach(id => {
       const el = document.getElementById(id);
-      if (!el) return;
-      if (locked) el.classList.add("locked");
-      else el.classList.remove("locked");
+      if (el) el.classList.toggle("locked", locked);
     });
   }
 
@@ -572,14 +1295,8 @@
   }
 
   function stopCamera() {
-    if (watchTimer) {
-      clearInterval(watchTimer);
-      watchTimer = null;
-    }
-    if (mediaStream) {
-      mediaStream.getTracks().forEach(t => t.stop());
-      mediaStream = null;
-    }
+    if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+    if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
     alignedStreak = 0;
     setCornerBoxesLocked(false);
     document.getElementById("rearmAutoBtn").disabled = true;
@@ -589,13 +1306,10 @@
 
   function areFourCornersAligned() {
     const video = document.getElementById("cameraVideo");
-    const overlay = document.getElementById("guideOverlay");
     if (!video.videoWidth || !video.videoHeight) return false;
 
     const boxIds = ["boxTL", "boxTR", "boxBL", "boxBR"];
     const videoRect = video.getBoundingClientRect();
-    const overlayRect = overlay.getBoundingClientRect();
-
     const videoAspect = video.videoWidth / video.videoHeight;
     const boxAspect = videoRect.width / videoRect.height;
 
@@ -629,7 +1343,6 @@
     const darkCutoff = Math.max(45, Math.min(130, avgLuma * 0.55));
 
     let matchedCorners = 0;
-
     boxIds.forEach(id => {
       const cRect = document.getElementById(id).getBoundingClientRect();
       const rx = Math.max(0, (cRect.left - videoRect.left - offsetX) * scaleToRaw * rawToWork);
@@ -642,8 +1355,7 @@
       const x1 = Math.min(w - 1, Math.ceil(rx + rw));
       const y1 = Math.min(h - 1, Math.ceil(ry + rh));
 
-      let darkCount = 0;
-      let totalCount = 0;
+      let darkCount = 0, totalCount = 0;
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const idx = (y * w + x) * 4;
@@ -652,11 +1364,8 @@
           totalCount++;
         }
       }
-
       const ratio = totalCount ? darkCount / totalCount : 0;
-      if (ratio >= 0.18 && ratio <= 0.78) {
-        matchedCorners++;
-      }
+      if (ratio >= 0.18 && ratio <= 0.78) matchedCorners++;
     });
 
     return matchedCorners === 4;
@@ -726,9 +1435,7 @@
     flatCanvas.width = 720;
     flatCanvas.height = Math.max(480, Math.round(720 * (cropH / Math.max(1, cropW))));
     flatCanvas.getContext("2d").drawImage(
-      video,
-      cropX, cropY, cropW, cropH,
-      0, 0, flatCanvas.width, flatCanvas.height
+      video, cropX, cropY, cropW, cropH, 0, 0, flatCanvas.width, flatCanvas.height
     );
 
     const img = new Image();
@@ -740,25 +1447,20 @@
     img.src = flatCanvas.toDataURL("image/jpeg", 0.92);
   }
 
-  // Scan top-to-bottom across the answer area, keeping only solidly shaded bubble marks
   function scanTopToBottom(imgData, w, h, contrastReq) {
     const luma = new Float32Array(w * h);
     for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
       luma[p] = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
     }
 
-    // Estimate local paper brightness per row using the 80th percentile
     const rowBaseline = new Float32Array(h);
     for (let y = 0; y < h; y++) {
       const vals = [];
-      for (let x = 0; x < w; x += 6) {
-        vals.push(luma[y * w + x]);
-      }
+      for (let x = 0; x < w; x += 6) vals.push(luma[y * w + x]);
       vals.sort((a, b) => a - b);
       rowBaseline[y] = vals[Math.floor(vals.length * 0.8)] || 240;
     }
 
-    // Skip the top header/name/section strip and bottom footer strip so header text & logos are ignored
     const startY = Math.round(h * 0.22);
     const endY = Math.round(h * 0.95);
 
@@ -767,9 +1469,7 @@
       const cutoff = rowBaseline[y] - contrastReq;
       const rowOff = y * w;
       for (let x = 0; x < w; x++) {
-        if (luma[rowOff + x] < cutoff) {
-          darkMask[rowOff + x] = 1;
-        }
+        if (luma[rowOff + x] < cutoff) darkMask[rowOff + x] = 1;
       }
     }
 
@@ -810,20 +1510,13 @@
         const aspect = bw / bh;
         const fill = area / (bw * bh);
 
-        // Shaded bubbles are compact, roughly square/circular, and solidly filled (rejects thin letters/lines)
         if (area >= 24 && aspect >= 0.72 && aspect <= 1.38 && fill >= 0.68 && bw >= 5 && bh >= 5) {
-          rawMarks.push({
-            x: sumX / area,
-            y: sumY / area,
-            r: Math.max(bw, bh) / 2
-          });
+          rawMarks.push({ x: sumX / area, y: sumY / area, r: Math.max(bw, bh) / 2 });
         }
       }
     }
 
     if (!rawMarks.length) return [];
-
-    // Keep marks close to the typical shaded bubble radius so stray large/tiny smudges are filtered out
     const medR = median(rawMarks.map(m => m.r));
     return rawMarks.filter(m => m.r >= medR * 0.6 && m.r <= medR * 1.6);
   }
@@ -846,7 +1539,6 @@
     const marks = scanTopToBottom(imgData, canvas.width, canvas.height, contrastReq);
     const medR = marks.length ? median(marks.map(m => m.r)) : 6;
 
-    // Group marks top-to-bottom into horizontal question rows
     const topToBottom = [...marks].sort((a, b) => a.y - b.y);
     const rows = [];
 
@@ -860,7 +1552,6 @@
       }
     });
 
-    // Order rows by column (left-to-right), then top-to-bottom within each column
     const expectedCols = getColumnSizes(keyObj.numItems).length;
     const colWidth = canvas.width / Math.max(1, expectedCols);
     const orderedRows = [...rows].sort((a, b) => {
@@ -876,7 +1567,6 @@
       const qNum = idx + 1;
       const sortedLeftToRight = [...row.marks].sort((a, b) => a.x - b.x);
 
-      // Deduplicate fragments of the same bubble
       const distinctShaded = [];
       sortedLeftToRight.forEach(m => {
         const dup = distinctShaded.find(d => Math.hypot(d.x - m.x, d.y - m.y) <= medR * 1.4);
@@ -884,7 +1574,6 @@
       });
 
       if (distinctShaded.length > 1) {
-        // 2 or more solidly shaded bubbles on the same item -> marked as Mistake
         setRowState(qNum, distinctShaded.map((_, i) => CHOICES[i] || "A"), true);
         mistakeCount++;
 
@@ -961,21 +1650,22 @@
       if (!result.success) throw new Error(result.error || "Failed to save score.");
 
       showAlert(
+        "resultAlert",
         `Saved! ${studentName} (${section}) scored ${result.score} / ${result.total} in "${result.sheetName}".`,
         true
       );
       document.getElementById("studentNameInput").value = "";
       clearAllAnswers();
     } catch (err) {
-      showAlert("Error saving score: " + err.message, false);
+      showAlert("resultAlert", "Error saving score: " + err.message, false);
     } finally {
       btn.disabled = false;
       btn.innerText = "Check & Save Score to Google Sheets";
     }
   }
 
-  function showAlert(msg, ok) {
-    const el = document.getElementById("resultAlert");
+  function showAlert(elId, msg, ok) {
+    const el = document.getElementById(elId);
     el.innerText = msg;
     el.className = "alert " + (ok ? "alert-ok" : "alert-err");
     el.classList.remove("hidden");
@@ -988,7 +1678,10 @@
   }
 
   window.addEventListener("beforeunload", stopCamera);
-  window.addEventListener("DOMContentLoaded", loadInitialData);
+  window.addEventListener("DOMContentLoaded", () => {
+    loadInitialData();
+    renderAnswerKeyBuilder();
+  });
 </script>
 </body>
 </html>
