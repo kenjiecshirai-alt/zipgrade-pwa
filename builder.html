@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1e293b">
+  <title>DRANHS ZipGrade Suite — Create Key & Sheet</title>
+  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/sheet.css">
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-row">
+    <div>
+      <div class="topbar-title">DRANHS ZipGrade Suite</div>
+      <div class="topbar-sub">Unified Key + Printable Sheet Builder (Long • Short • A4)</div>
+    </div>
+    <span class="net-pill" id="netStatusPill">Online</span>
+  </div>
+  <nav class="nav-tabs" aria-label="Main Navigation">
+    <a class="nav-tab" href="./index.html">1. Scan & Grade</a>
+    <a class="nav-tab active" href="./builder.html">2. Create Key & Sheet</a>
+  </nav>
+</div>
+
+<div class="wrap">
+  <div class="card no-print" id="savedKeysCard">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <h3 style="margin:0;">Already Made Answer Keys (<span id="savedKeysCount">0</span>)</h3>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="warn" style="padding:6px 10px; font-size:12px;" onclick="syncAllPending()">Sync (<span id="pendingCountSpan">0</span>)</button>
+        <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="refreshKeysFromCloud()">Refresh Keys</button>
+      </div>
+    </div>
+    <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its printable sheet using your selected Paper Size & Set-Up.</div>
+    <div id="savedKeysList" class="saved-keys-box">
+      <div class="hint" style="margin:0;">No answer keys saved yet.</div>
+    </div>
+  </div>
+
+  <div class="card no-print" id="builderFormCard">
+    <h3>Create Answer Key & Generate Answer Sheet Together</h3>
+    <div class="hint">Saving once creates a linked <strong>Key ID</strong>, saves the answer key locally and to Google Sheets, embeds the key into the top-right QR anchor, and renders 4 solid corner registration squares with quiet zones.</div>
+
+    <div class="row">
+      <div class="col">
+        <label for="sheetSchoolInput">Name of School *</label>
+        <input type="text" id="sheetSchoolInput" value="Daniel R. Aguinaldo National High School" placeholder="Enter school name">
+      </div>
+      <div class="col">
+        <label for="akSubjectInput">Subject *</label>
+        <input type="text" id="akSubjectInput" list="subjectSuggestions" placeholder="e.g., General Mathematics">
+        <datalist id="subjectSuggestions"></datalist>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <label for="sheetTestTypeSelect">Type of Test (3 Terms: 2 Summative + 1 Term Test Each) *</label>
+        <select id="sheetTestTypeSelect" onchange="onSheetTestTypeChange()">
+          <option value="Term 1 - Summative Test 1">Term 1 - Summative Test 1</option>
+          <option value="Term 1 - Summative Test 2">Term 1 - Summative Test 2</option>
+          <option value="Term 1 - Term Test">Term 1 - Term Test</option>
+          <option value="Term 2 - Summative Test 1">Term 2 - Summative Test 1</option>
+          <option value="Term 2 - Summative Test 2">Term 2 - Summative Test 2</option>
+          <option value="Term 2 - Term Test">Term 2 - Term Test</option>
+          <option value="Term 3 - Summative Test 1">Term 3 - Summative Test 1</option>
+          <option value="Term 3 - Summative Test 2">Term 3 - Summative Test 2</option>
+          <option value="Term 3 - Term Test">Term 3 - Term Test</option>
+          <option value="Others">Others (Custom Test Name)</option>
+        </select>
+      </div>
+      <div class="col">
+        <label for="akItemCountSelect">Number of Items *</label>
+        <select id="akItemCountSelect" onchange="renderAnswerKeyBuilder()">
+          <option value="20">20 Items (2 Columns)</option>
+          <option value="30">30 Items (2 Columns)</option>
+          <option value="40">40 Items (2 Columns)</option>
+          <option value="50">50 Items (3 Columns)</option>
+          <option value="60" selected>60 Items (3 Columns)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="customTestTypeWrap" class="hidden">
+      <label for="sheetCustomTestInput">Custom Test Type / Name *</label>
+      <input type="text" id="sheetCustomTestInput" placeholder="e.g., Diagnostic Test, Performance Task 1, Long Quiz">
+    </div>
+
+    <div class="print-options-panel" id="printOptionsSection">
+      <div class="print-options-title">
+        <span>Print Options (Click Paper Size & Set-Up Before Printing)</span>
+        <span class="print-spec-pill" id="printSpecBadge">Long Bond (8.5 × 13 in) • 4-Up (4 Sheets/Page)</span>
+      </div>
+
+      <label style="margin-top:6px;">1. Paper Size</label>
+      <div class="choice-btn-group" role="group" aria-label="Paper Size">
+        <button type="button" class="opt-chip-btn active" id="paperBtn_long" onclick="selectPaperSize('long')">Long Bond (8.5×13")</button>
+        <button type="button" class="opt-chip-btn" id="paperBtn_short" onclick="selectPaperSize('short')">Short Bond (8.5×11")</button>
+        <button type="button" class="opt-chip-btn" id="paperBtn_a4" onclick="selectPaperSize('a4')">A4 (210×297mm)</button>
+      </div>
+
+      <label style="margin-top:10px;">2. Sheet Set-Up</label>
+      <div class="choice-btn-group" role="group" aria-label="Sheet Set-Up">
+        <button type="button" class="opt-chip-btn active" id="layoutBtn_4up" onclick="selectSheetLayout('4up')">4-Up (4 Sheets/Page)</button>
+        <button type="button" class="opt-chip-btn" id="layoutBtn_2up" onclick="selectSheetLayout('2up')">2-Up (2 Sheets/Page)</button>
+        <button type="button" class="opt-chip-btn" id="layoutBtn_1up" onclick="selectSheetLayout('1up')">1-Up (1 Full Sheet)</button>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <button type="button" id="printZipGradeBtn" style="flex:1;" onclick="openPrintZipGradeTab()" disabled>Print ZipGrade (Opens Clean Print View)</button>
+      </div>
+      <div class="hint">Click any paper size or set-up above—the preview updates right away before opening <strong>print-sheet.html</strong>.</div>
+    </div>
+
+    <div class="row" style="margin-top: 12px; align-items: center;">
+      <div class="col">
+        <h4 style="margin:0;">Answer Key Selections</h4>
+        <div class="hint" style="margin-top:2px;">Type 1=A, 2=B, 3=C, 4=D, 5=E and press <strong>Enter</strong> / <strong>Down</strong> / <strong>Right</strong> for next item; press <strong>Up</strong> / <strong>Left</strong> to go back and auto-clear the previous item.</div>
+      </div>
+      <div class="col" style="text-align:right;">
+        <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearKeyBuilder()">Clear Key Selections</button>
+      </div>
+    </div>
+    <div id="akBubbleList" class="bubble-list"></div>
+
+    <div class="row" style="margin-top: 14px;">
+      <button type="button" class="success" id="saveKeyBtn" style="flex:1;" onclick="saveKeyAndGenerateSheet()">Save Key & Generate Answer Sheet</button>
+    </div>
+    <div id="keySaveAlert" class="alert hidden"></div>
+  </div>
+
+  <div id="sheetGeneratedOutput" class="hidden">
+    <div class="card" id="printPreviewCard">
+      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <h4 style="margin:0;" id="previewCardTitle">Printable Answer Sheet Preview</h4>
+        <span class="key-id-chip" id="generatedKeyIdBadge"></span>
+      </div>
+      <div class="hint no-print" id="previewCardHint">Each sheet has 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR key anchor.</div>
+      <div class="sheet-preview-wrap">
+        <div class="nup-sheet paper-long layout-4up" id="printableSheetContainer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./js/storage.js"></script>
+<script src="./js/builder.js"></script>
+</body>
+</html>
