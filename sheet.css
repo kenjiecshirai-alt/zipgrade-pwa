@@ -1,0 +1,332 @@
+.sheet-preview-wrap {
+  overflow-x: auto;
+  background: #e2e8f0;
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 10px;
+}
+
+.nup-sheet {
+  position: relative;
+  margin: 0 auto;
+  padding: 4mm;
+  background: #fff;
+  color: #000;
+  border: 1px solid #94a3b8;
+  display: grid;
+  gap: 4mm;
+  font-family: Arial, Helvetica, sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.nup-sheet.paper-long { width: 215.9mm; height: 330.2mm; }
+.nup-sheet.paper-short { width: 215.9mm; height: 279.4mm; }
+.nup-sheet.paper-a4 { width: 210mm; height: 297mm; }
+
+.nup-sheet.layout-4up {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.nup-sheet.layout-2up {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+}
+.nup-sheet.layout-1up {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  padding: 7mm;
+}
+
+.cut-line-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 0.75pt dashed #64748b;
+  pointer-events: none;
+  z-index: 5;
+}
+.cut-line-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 0.75pt dashed #64748b;
+  pointer-events: none;
+  z-index: 5;
+}
+.cut-badge {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 4px);
+  background: #fff;
+  color: #475569;
+  border: 0.5pt solid #94a3b8;
+  font-size: 7px;
+  font-weight: 700;
+  padding: 0.5px 4px;
+  border-radius: 2px;
+  z-index: 6;
+}
+.nup-sheet.layout-4up .cut-badge {
+  top: calc(50% - 6px);
+  left: 4px;
+}
+
+.quad-sheet {
+  position: relative;
+  border: 0.6pt solid #cbd5e1;
+  padding: 3.5mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: #fff;
+}
+
+.q-header {
+  text-align: center;
+  border-bottom: 1.2pt solid #000;
+  padding-bottom: 2px;
+  margin: 0 1mm 2.5px;
+}
+.q-school { font-size: 8.6px; font-weight: 800; text-transform: uppercase; line-height: 1.15; letter-spacing: 0.1px; }
+.q-subject { font-size: 7.8px; font-weight: 700; line-height: 1.15; margin-top: 1px; }
+.q-test-type { font-size: 7.2px; font-weight: 600; line-height: 1.15; margin-top: 0.5px; }
+
+.q-student-grid {
+  display: grid;
+  grid-template-columns: 1.75fr 1fr;
+  gap: 3px;
+  margin: 0 1mm 2.5px;
+}
+.q-write-box {
+  border: 0.9pt solid #000;
+  border-radius: 2px;
+  padding: 2px 4px 2.5px;
+  min-height: 8mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.q-write-label { font-size: 6.6px; font-weight: 800; text-transform: uppercase; line-height: 1; }
+.q-write-line { border-bottom: 0.8pt solid #000; height: 4.3mm; width: 100%; }
+
+.q-note {
+  display: block;
+  font-size: 6.2px;
+  line-height: 1.2;
+  border: 0.6pt solid #94a3b8;
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 1.5px 4px;
+  margin: 0 1mm 2.5px;
+  border-radius: 2px;
+}
+
+.q-grid-frame {
+  position: relative;
+  border: 0.7pt dashed #94a3b8;
+  border-radius: 2px;
+  padding: 10.5mm 8.5mm 8.5mm;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+.q-grid-frame .corner-mark {
+  position: absolute;
+  width: 5.5mm;
+  height: 5.5mm;
+  background: #000 !important;
+  border: 0.8px solid #000 !important;
+  box-shadow: 0 0 0 2.2mm #fff;
+  z-index: 3;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.q-grid-frame .cm-tl { top: 2.5mm; left: 2.5mm; }
+.q-grid-frame .cm-tr { top: 2.5mm; right: 2.5mm; }
+.q-grid-frame .cm-bl { bottom: 2.5mm; left: 2.5mm; }
+.q-grid-frame .cm-br { bottom: 2.5mm; right: 2.5mm; }
+
+.q-grid-frame .qr-mark {
+  position: absolute;
+  top: 1.6mm;
+  right: 10.2mm;
+  width: 7.4mm;
+  height: 7.4mm;
+  padding: 0.4mm;
+  background: #fff !important;
+  border: 0.6pt solid #000 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.q-grid-frame .qr-mark svg,
+.q-grid-frame .qr-mark table,
+.q-grid-frame .qr-mark img {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.q-cols { display: grid; gap: 2.2mm; flex: 1; align-content: start; margin-top: 0.5mm; }
+.q-col { display: flex; flex-direction: column; gap: 0.9mm; }
+.q-col-head {
+  display: flex;
+  align-items: center;
+  gap: 2.2px;
+  padding-bottom: 1px;
+  margin-bottom: 0.5px;
+  border-bottom: 0.6pt solid #000;
+}
+.q-col-head-spacer { width: 12px; margin-right: 0.5px; }
+.q-choice-tick {
+  width: 3.85mm;
+  text-align: center;
+  font-size: 5.4px;
+  font-weight: 800;
+  line-height: 1;
+  position: relative;
+}
+.q-choice-tick::before {
+  content: "";
+  display: block;
+  width: 1.2px;
+  height: 2px;
+  background: #000;
+  margin: 0 auto 1px;
+}
+
+.q-item-row { display: flex; align-items: center; gap: 2.2px; height: 3.85mm; position: relative; }
+.q-num {
+  width: 12px;
+  text-align: right;
+  font-size: 6.8px;
+  font-weight: 800;
+  margin-right: 0.5px;
+  padding-left: 2.5px;
+  border-left: 1.2px solid #000;
+  line-height: 1;
+}
+.q-bubble {
+  width: 3.85mm;
+  height: 3.85mm;
+  border: 0.95pt solid #000;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 5.8px;
+  font-weight: 700;
+}
+
+/* 4-Up Short Bond & A4 tuned spacing */
+.nup-sheet.layout-4up.paper-short .q-header,
+.nup-sheet.layout-4up.paper-a4 .q-header {
+  padding-bottom: 1.5px;
+  margin-bottom: 1.5px;
+}
+.nup-sheet.layout-4up.paper-short .q-school,
+.nup-sheet.layout-4up.paper-a4 .q-school { font-size: 7.6px; }
+.nup-sheet.layout-4up.paper-short .q-subject,
+.nup-sheet.layout-4up.paper-a4 .q-subject { font-size: 6.9px; }
+.nup-sheet.layout-4up.paper-short .q-test-type,
+.nup-sheet.layout-4up.paper-a4 .q-test-type { font-size: 6.4px; }
+.nup-sheet.layout-4up.paper-short .q-write-box,
+.nup-sheet.layout-4up.paper-a4 .q-write-box { min-height: 6.4mm; padding: 1.5px 3px; }
+.nup-sheet.layout-4up.paper-short .q-write-line,
+.nup-sheet.layout-4up.paper-a4 .q-write-line { height: 3.1mm; }
+.nup-sheet.layout-4up.paper-short .q-note,
+.nup-sheet.layout-4up.paper-a4 .q-note { font-size: 5.6px; padding: 1px 3px; margin-bottom: 1.5px; }
+.nup-sheet.layout-4up.paper-short .q-grid-frame { padding: 8.4mm 6.8mm 6.6mm; }
+.nup-sheet.layout-4up.paper-a4 .q-grid-frame { padding: 9.2mm 7.4mm 7.2mm; }
+.nup-sheet.layout-4up.paper-short .q-grid-frame .corner-mark,
+.nup-sheet.layout-4up.paper-a4 .q-grid-frame .corner-mark { width: 4.5mm; height: 4.5mm; }
+.nup-sheet.layout-4up.paper-short .q-grid-frame .cm-tl,
+.nup-sheet.layout-4up.paper-a4 .q-grid-frame .cm-tl { top: 2mm; left: 2mm; }
+.nup-sheet.layout-4up.paper-short .q-grid-frame .cm-tr,
+.nup-sheet.layout-4up.paper-a4 .q-grid-frame .cm-tr { top: 2mm; right: 2mm; }
+.nup-sheet.layout-4up.paper-short .q-grid-frame .cm-bl,
+.nup-sheet.layout-4up.paper-a4 .q-grid-frame .cm-bl { bottom: 2mm; left: 2mm; }
+.nup-sheet.layout-4up.paper-short .q-grid-frame .cm-br,
+.nup-sheet.layout-4up.paper-a4 .q-grid-frame .cm-br { bottom: 2mm; right: 2mm; }
+.nup-sheet.layout-4up.paper-short .q-grid-frame .qr-mark,
+.nup-sheet.layout-4up.paper-a4 .q-grid-frame .qr-mark { width: 6mm; height: 6mm; top: 1.3mm; right: 8.2mm; }
+.nup-sheet.layout-4up.paper-short .q-col { gap: 0.4mm; }
+.nup-sheet.layout-4up.paper-a4 .q-col { gap: 0.65mm; }
+.nup-sheet.layout-4up.paper-short .q-item-row { height: 3.1mm; gap: 1.6px; }
+.nup-sheet.layout-4up.paper-a4 .q-item-row { height: 3.45mm; gap: 1.8px; }
+.nup-sheet.layout-4up.paper-short .q-bubble,
+.nup-sheet.layout-4up.paper-short .q-choice-tick { width: 3.05mm; font-size: 5px; }
+.nup-sheet.layout-4up.paper-short .q-bubble { height: 3.05mm; }
+.nup-sheet.layout-4up.paper-a4 .q-bubble,
+.nup-sheet.layout-4up.paper-a4 .q-choice-tick { width: 3.4mm; font-size: 5.3px; }
+.nup-sheet.layout-4up.paper-a4 .q-bubble { height: 3.4mm; }
+
+/* 2-Up layout */
+.nup-sheet.layout-2up .quad-sheet { padding: 5mm 4.5mm; }
+.nup-sheet.layout-2up .q-school { font-size: 10px; }
+.nup-sheet.layout-2up .q-subject { font-size: 9px; }
+.nup-sheet.layout-2up .q-test-type { font-size: 8.2px; }
+.nup-sheet.layout-2up .q-write-box { min-height: 10.5mm; }
+.nup-sheet.layout-2up .q-write-line { height: 5.2mm; }
+.nup-sheet.layout-2up .q-note { font-size: 7.2px; padding: 2.5px 6px; margin-bottom: 4px; }
+.nup-sheet.layout-2up .q-grid-frame { padding: 13mm 9.5mm 11mm; }
+.nup-sheet.layout-2up .q-grid-frame .corner-mark { width: 6.8mm; height: 6.8mm; }
+.nup-sheet.layout-2up .q-grid-frame .qr-mark { width: 9.2mm; height: 9.2mm; top: 1.8mm; right: 11.5mm; }
+.nup-sheet.layout-2up .q-col { gap: 2mm; }
+.nup-sheet.layout-2up .q-item-row { height: 5.2mm; gap: 2.6px; }
+.nup-sheet.layout-2up .q-num,
+.nup-sheet.layout-2up .q-col-head-spacer { width: 15px; font-size: 8px; }
+.nup-sheet.layout-2up .q-bubble,
+.nup-sheet.layout-2up .q-choice-tick { width: 4.5mm; font-size: 6.8px; }
+.nup-sheet.layout-2up .q-bubble { height: 4.5mm; }
+
+/* 1-Up full-page layout */
+.nup-sheet.layout-1up .quad-sheet { padding: 8mm 10mm; }
+.nup-sheet.layout-1up .q-school { font-size: 13.5px; }
+.nup-sheet.layout-1up .q-subject { font-size: 11.5px; margin-top: 3px; }
+.nup-sheet.layout-1up .q-test-type { font-size: 10.5px; margin-top: 2px; }
+.nup-sheet.layout-1up .q-student-grid { gap: 10px; margin-bottom: 6px; }
+.nup-sheet.layout-1up .q-write-box { min-height: 13mm; padding: 5px 8px 8px; }
+.nup-sheet.layout-1up .q-write-label { font-size: 9px; }
+.nup-sheet.layout-1up .q-write-line { height: 6.5mm; }
+.nup-sheet.layout-1up .q-note { font-size: 9px; padding: 4px 8px; margin-bottom: 6px; }
+.nup-sheet.layout-1up .q-grid-frame { padding: 17mm 14.5mm 14.5mm; }
+.nup-sheet.layout-1up .q-grid-frame .corner-mark { width: 9mm; height: 9mm; box-shadow: 0 0 0 3mm #fff; }
+.nup-sheet.layout-1up .q-grid-frame .cm-tl { top: 3mm; left: 3mm; }
+.nup-sheet.layout-1up .q-grid-frame .cm-tr { top: 3mm; right: 3mm; }
+.nup-sheet.layout-1up .q-grid-frame .cm-bl { bottom: 3mm; left: 3mm; }
+.nup-sheet.layout-1up .q-grid-frame .cm-br { bottom: 3mm; right: 3mm; }
+.nup-sheet.layout-1up .q-grid-frame .qr-mark { width: 12mm; height: 12mm; top: 2mm; right: 15mm; }
+.nup-sheet.layout-1up .q-cols { gap: 8mm; }
+.nup-sheet.layout-1up .q-col { gap: 2.9mm; }
+.nup-sheet.layout-1up .q-item-row { height: 6mm; gap: 5px; }
+.nup-sheet.layout-1up .q-num,
+.nup-sheet.layout-1up .q-col-head-spacer { width: 21px; font-size: 10px; }
+.nup-sheet.layout-1up .q-bubble,
+.nup-sheet.layout-1up .q-choice-tick { width: 6mm; font-size: 9px; }
+.nup-sheet.layout-1up .q-bubble { height: 6mm; border-width: 1.35pt; }
+
+@media print {
+  .topbar, .no-print, #builderFormCard, #savedKeysCard { display: none !important; }
+  .wrap { max-width: none; padding: 0; margin: 0; }
+  .card { box-shadow: none; padding: 0; margin: 0; border: none; }
+  .sheet-preview-wrap { background: #fff; padding: 0; margin: 0; overflow: visible; }
+  .q-grid-frame .corner-mark {
+    background: #000 !important;
+    border: 1px solid #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .q-grid-frame .qr-mark {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
