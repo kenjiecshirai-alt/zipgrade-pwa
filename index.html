@@ -4,13 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#1e293b">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json">
   <title>DRANHS ZipGrade Suite</title>
-  <script src="./qrcode.js"></script>
-  <script src="./jsqr.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <style id="coreStyles">
     :root {
       --primary: #2563eb;
@@ -691,7 +687,7 @@
         </div>
         <div class="col">
           <div class="hint">
-            Fit the <strong>items grid</strong> inside the 4 guide boxes (3 black corners + top-right QR code to auto-select the linked answer key). <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
+            Move close so <strong>only the items grid</strong> (3 black corners + top-right QR) fills the 4 guide boxes. <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
           </div>
         </div>
       </div>
@@ -882,6 +878,52 @@
 
   const workCanvas = document.createElement("canvas");
   const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
+
+  function hasAppsScriptBridge() {
+    return Boolean(window.google && window.google.script && window.google.script.run);
+  }
+
+  function callBackend(fnName, payload) {
+    if (hasAppsScriptBridge()) {
+      return new Promise((resolve, reject) => {
+        const runner = window.google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject);
+
+        if (fnName === "init") {
+          runner.getInitialData();
+        } else if (fnName === "saveAnswerKey") {
+          runner.saveAnswerKey(
+            payload.subject,
+            payload.testType,
+            payload.numItems,
+            payload.answers,
+            payload.keyId
+          );
+        } else if (fnName === "gradeStudent") {
+          runner.gradeAndSaveStudent(
+            payload.subject,
+            payload.testType,
+            payload.section,
+            payload.studentName,
+            payload.answers
+          );
+        } else {
+          reject(new Error("Unsupported backend call: " + fnName));
+        }
+      });
+    }
+
+    if (fnName === "init") {
+      return fetch(`${APPS_SCRIPT_URL}?action=init`).then(r => r.json());
+    }
+
+    return fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+  }
 
   function createKeyId(subject, testType, numItems) {
     let h = 2166136261;
@@ -1151,8 +1193,7 @@
     if (!navigator.onLine) return;
 
     try {
-      const res = await fetch(`${APPS_SCRIPT_URL}?action=init`);
-      const data = await res.json();
+      const data = await callBackend("init", {});
       mergeRemoteData(data);
       const prevSubj = document.getElementById("subjectSelect").value;
       const prevKey = document.getElementById("keySelect").value;
@@ -1602,12 +1643,7 @@
     btn.innerText = "Saving Key & Sheet...";
 
     try {
-      const res = await fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-      const result = await res.json();
+      const result = await callBackend("saveAnswerKey", payload);
       if (!result.success) throw new Error(result.error || "Failed to sync answer key.");
       pendingKeys = pendingKeys.filter(p => !(p.subject === cfg.subject && p.testType === cfg.testType));
       saveLocalStore();
@@ -1766,7 +1802,7 @@
       document.getElementById("rearmAutoBtn").disabled = false;
       document.getElementById("stopCamBtn").disabled = false;
       document.getElementById("autoBadge").innerText = "Align items grid (3 black corners + top-right QR)...";
-      document.getElementById("scanStatus").innerText = "Auto-scanner active: align the 3 black corners and top-right QR code of the items grid.";
+      document.getElementById("scanStatus").innerText = "Auto-scanner active: move close so only the items grid fills the 4 guide boxes.";
 
       watchTimer = setInterval(checkCornersAndAutoScan, 180);
     } catch (err) {
@@ -1792,8 +1828,34 @@
     document.getElementById("autoBadge").innerText = "Camera stopped";
   }
 
+  function tryDecodeQrFromRegion(sourceCanvas, sx, sy, sw, sh, outSize = 360) {
+    if (typeof jsQR !== "function") return null;
+    const cx = Math.max(0, Math.floor(sx));
+    const cy = Math.max(0, Math.floor(sy));
+    const cw = Math.min(sourceCanvas.width - cx, Math.ceil(sw));
+    const ch = Math.min(sourceCanvas.height - cy, Math.ceil(sh));
+    if (cw < 8 || ch < 8) return null;
+
+    const qrCanvas = document.createElement("canvas");
+    qrCanvas.width = outSize;
+    qrCanvas.height = outSize;
+    const qrCtx = qrCanvas.getContext("2d", { willReadFrequently: true });
+    qrCtx.imageSmoothingEnabled = false;
+    qrCtx.fillStyle = "#ffffff";
+    qrCtx.fillRect(0, 0, outSize, outSize);
+    qrCtx.drawImage(sourceCanvas, cx, cy, cw, ch, 0, 0, outSize, outSize);
+
+    const frame = qrCtx.getImageData(0, 0, outSize, outSize);
+    const code = jsQR(frame.data, outSize, outSize, { inversionAttempts: "attemptBoth" });
+    return code && code.data ? code.data : null;
+  }
+
   function tryDecodeQrFromWorkCanvas(w, h) {
     if (typeof jsQR !== "function") return null;
+
+    const trQr = tryDecodeQrFromRegion(workCanvas, w * 0.50, 0, w * 0.50, h * 0.45, 420);
+    if (trQr) return trQr;
+
     const frame = workCtx.getImageData(0, 0, w, h);
     const code = jsQR(frame.data, w, h, { inversionAttempts: "attemptBoth" });
     return code && code.data ? code.data : null;
@@ -1821,8 +1883,8 @@
     }
     const scaleToRaw = video.videoWidth / renderW;
 
-    workCanvas.width = 640;
-    workCanvas.height = Math.round(640 * (video.videoHeight / video.videoWidth));
+    workCanvas.width = 720;
+    workCanvas.height = Math.round(720 * (video.videoHeight / video.videoWidth));
     workCtx.drawImage(video, 0, 0, workCanvas.width, workCanvas.height);
     const data = workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height).data;
     const w = workCanvas.width;
@@ -1839,16 +1901,18 @@
       totalLuma += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
     }
     const avgLuma = totalLuma / (data.length / 16);
-    const darkCutoff = Math.max(45, Math.min(130, avgLuma * 0.55));
+    const darkCutoff = Math.max(50, Math.min(135, avgLuma * 0.58));
 
     const solidIds = ["boxTL", "boxBL", "boxBR"];
     let solidMatched = 0;
     solidIds.forEach(id => {
       const cRect = document.getElementById(id).getBoundingClientRect();
-      const rx = Math.max(0, (cRect.left - videoRect.left - offsetX) * scaleToRaw * rawToWork);
-      const ry = Math.max(0, (cRect.top - videoRect.top - offsetY) * scaleToRaw * rawToWork);
-      const rw = Math.max(4, cRect.width * scaleToRaw * rawToWork);
-      const rh = Math.max(4, cRect.height * scaleToRaw * rawToWork);
+      const padX = cRect.width * 0.35;
+      const padY = cRect.height * 0.35;
+      const rx = Math.max(0, (cRect.left - padX - videoRect.left - offsetX) * scaleToRaw * rawToWork);
+      const ry = Math.max(0, (cRect.top - padY - videoRect.top - offsetY) * scaleToRaw * rawToWork);
+      const rw = Math.max(6, (cRect.width + padX * 2) * scaleToRaw * rawToWork);
+      const rh = Math.max(6, (cRect.height + padY * 2) * scaleToRaw * rawToWork);
 
       const x0 = Math.max(0, Math.floor(rx));
       const y0 = Math.max(0, Math.floor(ry));
@@ -1865,14 +1929,16 @@
         }
       }
       const ratio = totalCount ? darkCount / totalCount : 0;
-      if (ratio >= 0.16 && ratio <= 0.80) solidMatched++;
+      if (ratio >= 0.08 && ratio <= 0.85) solidMatched++;
     });
 
     const trRect = document.getElementById("boxTR").getBoundingClientRect();
-    const trX0 = Math.max(0, Math.floor((trRect.left - videoRect.left - offsetX) * scaleToRaw * rawToWork));
-    const trY0 = Math.max(0, Math.floor((trRect.top - videoRect.top - offsetY) * scaleToRaw * rawToWork));
-    const trX1 = Math.min(w - 1, Math.ceil(trX0 + Math.max(4, trRect.width * scaleToRaw * rawToWork)));
-    const trY1 = Math.min(h - 1, Math.ceil(trY0 + Math.max(4, trRect.height * scaleToRaw * rawToWork)));
+    const trPadX = trRect.width * 0.4;
+    const trPadY = trRect.height * 0.4;
+    const trX0 = Math.max(0, Math.floor((trRect.left - trPadX - videoRect.left - offsetX) * scaleToRaw * rawToWork));
+    const trY0 = Math.max(0, Math.floor((trRect.top - trPadY - videoRect.top - offsetY) * scaleToRaw * rawToWork));
+    const trX1 = Math.min(w - 1, Math.ceil(trX0 + Math.max(8, (trRect.width + trPadX * 2) * scaleToRaw * rawToWork)));
+    const trY1 = Math.min(h - 1, Math.ceil(trY0 + Math.max(8, (trRect.height + trPadY * 2) * scaleToRaw * rawToWork)));
 
     let trDark = 0, trTotal = 0;
     for (let y = trY0; y <= trY1; y++) {
@@ -1884,7 +1950,7 @@
       }
     }
     const trRatio = trTotal ? trDark / trTotal : 0;
-    const trHasQrPattern = Boolean(qrData) || (trRatio >= 0.14 && trRatio <= 0.72);
+    const trHasQrPattern = Boolean(qrData) || (trRatio >= 0.08 && trRatio <= 0.80);
 
     return {
       aligned: solidMatched === 3 && trHasQrPattern,
@@ -2212,13 +2278,8 @@
     const remainingKeys = [];
     for (const kp of pendingKeys) {
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(kp)
-        });
-        const out = await res.json();
-        if (!out.success) remainingKeys.push(kp);
+        const out = await callBackend("saveAnswerKey", kp);
+        if (!out || !out.success) remainingKeys.push(kp);
       } catch (e) {
         remainingKeys.push(kp);
       }
@@ -2228,13 +2289,8 @@
     const remainingGrades = [];
     for (const gp of pendingGrades) {
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(gp.payload)
-        });
-        const out = await res.json();
-        if (out.success) {
+        const out = await callBackend("gradeStudent", gp.payload);
+        if (out && out.success) {
           const rec = savedScores.find(s => s.localId === gp.localId);
           if (rec) rec.synced = true;
         } else {
@@ -2327,13 +2383,8 @@
     btn.innerText = "Saving & Syncing...";
 
     try {
-      const res = await fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-      const result = await res.json();
-      if (!result.success) throw new Error(result.error || "Failed to sync score.");
+      const result = await callBackend("gradeStudent", payload);
+      if (!result || !result.success) throw new Error((result && result.error) || "Failed to sync score.");
 
       scoreRecord.synced = true;
       scoreRecord.score = typeof result.score === "number" ? result.score : score;
@@ -2371,12 +2422,6 @@
     el.innerText = msg;
     el.className = "alert " + (customClass || (ok ? "alert-ok" : "alert-err"));
     el.classList.remove("hidden");
-  }
-
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    });
   }
 
   window.addEventListener("online", () => {
