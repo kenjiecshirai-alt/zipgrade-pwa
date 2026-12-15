@@ -269,7 +269,8 @@
       position: absolute;
       width: 11mm;
       height: 11mm;
-      background: #2563eb;
+      background: #000 !important;
+      border: 1px solid #000;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -433,7 +434,8 @@
     .quad-sheet .corner-mark {
       width: 11mm;
       height: 11mm;
-      background: #2563eb;
+      background: #000 !important;
+      border: 1px solid #000;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -554,7 +556,8 @@
         print-color-adjust: exact;
       }
       .corner-mark {
-        background: #2563eb !important;
+        background: #000 !important;
+        border: 1px solid #000 !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -629,7 +632,7 @@
         </div>
         <div class="col">
           <div class="hint">
-            Fit the 4 corner squares inside the 4 corner boxes. Only solidly shaded bubbles count; <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
+            Fit the 4 black corner squares inside the 4 corner boxes. Only solidly shaded bubbles count; <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
           </div>
         </div>
       </div>
@@ -742,7 +745,6 @@
       <div class="row" style="margin-top: 14px;">
         <button type="button" onclick="generateValidatedSheet()">Generate Answer Sheet</button>
         <button type="button" class="success" id="downloadFourUpBtn" onclick="downloadFourUpHtml()" disabled>Download 4-Up Sheet HTML</button>
-        <button type="button" class="secondary" id="printSheetBtn" onclick="printValidatedSheet()" disabled>Print Long Bond (100%)</button>
       </div>
       <div id="sheetFormAlert" class="alert hidden"></div>
       <div class="hint">The 4-Up Long Bond layout below shows the exact cut lines where the four answer sheets are separated for scanning.</div>
@@ -786,7 +788,7 @@
 
       <div class="card" id="fourUpCard">
         <h4>Long Bond (8.5 × 13 in) — 4 Answer Sheets With System Cut Lines</h4>
-        <div class="hint no-print">Red dashed lines show where the system marks cut lines between the four sheets so each sheet keeps all four corner registration squares intact.</div>
+        <div class="hint no-print">Red dashed lines show where the system marks cut lines between the four sheets so each sheet keeps all four black corner registration squares intact.</div>
         <div class="sheet-preview-wrap">
           <div class="long-bond-sheet" id="longBondFourUpBox">
             <div class="cut-line-h"></div>
@@ -1231,7 +1233,6 @@
     if (cfg.error) {
       isSheetGenerated = false;
       lastGeneratedCfg = null;
-      document.getElementById("printSheetBtn").disabled = true;
       document.getElementById("downloadFourUpBtn").disabled = true;
       document.getElementById("sheetGeneratedOutput").classList.add("hidden");
       showAlert("sheetFormAlert", cfg.error, false);
@@ -1253,7 +1254,6 @@
 
     isSheetGenerated = true;
     lastGeneratedCfg = cfg;
-    document.getElementById("printSheetBtn").disabled = false;
     document.getElementById("downloadFourUpBtn").disabled = false;
     document.getElementById("sheetGeneratedOutput").classList.remove("hidden");
   }
@@ -1323,6 +1323,13 @@
         border: none;
         margin: 0;
       }
+      .corner-mark,
+      .quad-sheet .corner-mark {
+        background: #000 !important;
+        border: 1px solid #000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
     }
   </style>
 </head>
@@ -1344,15 +1351,6 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  function printValidatedSheet() {
-    const cfg = getValidatedSheetConfig();
-    if (cfg.error || !isSheetGenerated) {
-      generateValidatedSheet();
-      if (!isSheetGenerated) return;
-    }
-    window.print();
   }
 
   /* ==================== AUTO 4-CORNER CAMERA SCANNER ==================== */
@@ -1385,8 +1383,8 @@
       alignedStreak = 0;
       document.getElementById("rearmAutoBtn").disabled = false;
       document.getElementById("stopCamBtn").disabled = false;
-      document.getElementById("autoBadge").innerText = "Align 4 corner squares inside the 4 boxes...";
-      document.getElementById("scanStatus").innerText = "Auto-scanner active: fit the 4 corner squares into the 4 corner boxes.";
+      document.getElementById("autoBadge").innerText = "Align 4 black corner squares inside the 4 boxes...";
+      document.getElementById("scanStatus").innerText = "Auto-scanner active: fit the 4 black corner squares into the 4 corner boxes.";
 
       watchTimer = setInterval(checkCornersAndAutoScan, 180);
     } catch (err) {
@@ -1398,7 +1396,7 @@
     autoScanDone = false;
     alignedStreak = 0;
     setCornerBoxesLocked(false);
-    document.getElementById("autoBadge").innerText = "Align 4 corner squares inside the 4 boxes...";
+    document.getElementById("autoBadge").innerText = "Align 4 black corner squares inside the 4 boxes...";
   }
 
   function stopCamera() {
@@ -1501,7 +1499,7 @@
     } else {
       alignedStreak = 0;
       setCornerBoxesLocked(false);
-      badge.innerText = "Align all 4 corner squares inside the 4 boxes";
+      badge.innerText = "Align all 4 black corner squares inside the 4 boxes";
     }
   }
 
