@@ -124,7 +124,7 @@
       font-size: 13px;
       font-weight: 700;
       color: #1e293b;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -136,8 +136,31 @@
       font-weight: 700;
       background: #e0e7ff;
       color: #1e40af;
-      padding: 2px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
+    }
+    .choice-btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .opt-chip-btn {
+      flex: 1;
+      min-width: 100px;
+      background: #fff;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .opt-chip-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
     }
 
     .saved-keys-box {
@@ -365,7 +388,6 @@
       margin-top: 10px;
     }
 
-    /* Multi-Page / N-Up Container (Long, Short, A4 x 4-Up, 2-Up, 1-Up) */
     .nup-sheet {
       position: relative;
       margin: 0 auto;
@@ -379,12 +401,10 @@
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    /* Paper sizes */
     .nup-sheet.paper-long { width: 215.9mm; height: 330.2mm; }
     .nup-sheet.paper-short { width: 215.9mm; height: 279.4mm; }
     .nup-sheet.paper-a4 { width: 210mm; height: 297mm; }
 
-    /* Layout arrangements */
     .nup-sheet.layout-4up {
       grid-template-columns: 1fr 1fr;
       grid-template-rows: 1fr 1fr;
@@ -399,7 +419,6 @@
       padding: 7mm;
     }
 
-    /* Cut lines */
     .cut-line-h {
       position: absolute;
       left: 0;
@@ -436,7 +455,6 @@
       left: 6px;
     }
 
-    /* Individual Answer Sheet Slot */
     .quad-sheet {
       position: relative;
       border: 1px solid #cbd5e1;
@@ -545,7 +563,6 @@
       font-weight: 700;
     }
 
-    /* Compact vertical scale when 4-Up is placed on Short Bond (279.4mm) or A4 (297mm) */
     .nup-sheet.layout-4up.paper-short .q-header,
     .nup-sheet.layout-4up.paper-a4 .q-header {
       padding-bottom: 1.5px;
@@ -574,7 +591,6 @@
     .nup-sheet.layout-4up.paper-short .q-bubble { width: 3.15mm; height: 3.15mm; font-size: 5px; }
     .nup-sheet.layout-4up.paper-a4 .q-bubble { width: 3.45mm; height: 3.45mm; font-size: 5.3px; }
 
-    /* Larger scale for 2-Up (Side-by-Side) */
     .nup-sheet.layout-2up .quad-sheet { padding: 5mm 4.5mm; }
     .nup-sheet.layout-2up .q-school { font-size: 9.5px; }
     .nup-sheet.layout-2up .q-subject { font-size: 8.5px; }
@@ -589,7 +605,6 @@
     .nup-sheet.layout-2up .q-num { width: 14px; font-size: 7.8px; }
     .nup-sheet.layout-2up .q-bubble { width: 4.6mm; height: 4.6mm; font-size: 7px; }
 
-    /* Full-Page scale for 1-Up */
     .nup-sheet.layout-1up .quad-sheet { padding: 8mm 10mm; }
     .nup-sheet.layout-1up .q-school { font-size: 13.5px; }
     .nup-sheet.layout-1up .q-subject { font-size: 11.5px; margin-top: 3px; }
@@ -720,7 +735,7 @@
         </div>
         <div class="col">
           <div class="hint">
-            Move close so <strong>only the items grid</strong> (3 black corners + top-right QR) fills the 4 guide boxes. <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
+            Works on <strong>Long, Short, and A4</strong> (1-Up, 2-Up, or 4-Up). Move close so <strong>only the items grid</strong> (3 black corners + top-right QR) fills the 4 guide boxes. <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
           </div>
         </div>
       </div>
@@ -761,7 +776,7 @@
         <h3 style="margin:0;">Already Made Answer Keys (<span id="savedKeysCount">0</span>)</h3>
         <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="loadInitialData()">Refresh Keys</button>
       </div>
-      <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its printable sheet with your chosen Print Options below.</div>
+      <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its printable sheet using your selected Paper Size & Set-Up.</div>
       <div id="savedKeysList" class="saved-keys-box">
         <div class="hint" style="margin:0;">No answer keys saved yet.</div>
       </div>
@@ -816,35 +831,31 @@
         <input type="text" id="sheetCustomTestInput" placeholder="e.g., Diagnostic Test, Performance Task 1, Long Quiz">
       </div>
 
-      <!-- ==================== PRINT OPTIONS SECTION ==================== -->
-      <div class="print-options-panel">
+      <!-- ==================== PRINT OPTIONS SECTION (IMMEDIATELY INTERACTIVE) ==================== -->
+      <div class="print-options-panel" id="printOptionsSection">
         <div class="print-options-title">
-          <span>Print Options (Paper Size & Sheet Set-Up)</span>
+          <span>Print Options (Click Paper Size & Set-Up Before Printing)</span>
           <span class="print-spec-pill" id="printSpecBadge">Long Bond (8.5 × 13 in) • 4-Up (4 Sheets/Page)</span>
         </div>
-        <div class="row">
-          <div class="col">
-            <label style="margin-top:6px;">Paper Size</label>
-            <select id="printPaperSizeSelect" onchange="onPrintOptionsChange()">
-              <option value="long" selected>Long Bond (8.5 × 13 in / Folio)</option>
-              <option value="short">Short Bond (8.5 × 11 in / Letter)</option>
-              <option value="a4">A4 (210 × 297 mm)</option>
-            </select>
-          </div>
-          <div class="col">
-            <label style="margin-top:6px;">Sheet Set-Up (Sheets per Page)</label>
-            <select id="printLayoutSelect" onchange="onPrintOptionsChange()">
-              <option value="4up" selected>4-Up Set-Up (2 × 2 Grid — 4 Sheets)</option>
-              <option value="2up">2-Up Set-Up (Side-by-Side — 2 Sheets)</option>
-              <option value="1up">1-Up Set-Up (Full Page — 1 Sheet)</option>
-            </select>
-          </div>
+
+        <label style="margin-top:6px;">1. Paper Size</label>
+        <div class="choice-btn-group" role="group" aria-label="Paper Size">
+          <button type="button" class="opt-chip-btn active" id="paperBtn_long" onclick="selectPaperSize('long')">Long Bond (8.5×13")</button>
+          <button type="button" class="opt-chip-btn" id="paperBtn_short" onclick="selectPaperSize('short')">Short Bond (8.5×11")</button>
+          <button type="button" class="opt-chip-btn" id="paperBtn_a4" onclick="selectPaperSize('a4')">A4 (210×297mm)</button>
         </div>
-        <div class="row" style="margin-top:10px;">
-          <button type="button" id="printNowBtn" style="flex:1;" onclick="printGeneratedSheet()" disabled>Print Sheet Now</button>
-          <button type="button" class="secondary" id="downloadSheetBtn" style="flex:1;" onclick="downloadPrintableHtml()" disabled>Download Printable HTML</button>
+
+        <label style="margin-top:10px;">2. Sheet Set-Up</label>
+        <div class="choice-btn-group" role="group" aria-label="Sheet Set-Up">
+          <button type="button" class="opt-chip-btn active" id="layoutBtn_4up" onclick="selectSheetLayout('4up')">4-Up (4 Sheets/Page)</button>
+          <button type="button" class="opt-chip-btn" id="layoutBtn_2up" onclick="selectSheetLayout('2up')">2-Up (2 Sheets/Page)</button>
+          <button type="button" class="opt-chip-btn" id="layoutBtn_1up" onclick="selectSheetLayout('1up')">1-Up (1 Full Sheet)</button>
         </div>
-        <div class="hint">Changing Paper Size or Sheet Set-Up updates the sheet preview and print margins immediately.</div>
+
+        <div class="row" style="margin-top:12px;">
+          <button type="button" id="printZipGradeBtn" style="flex:1;" onclick="openPrintZipGradeTab()" disabled>Print ZipGrade (Opens New Tab)</button>
+        </div>
+        <div class="hint">Click any paper size or set-up above—the page print layout and preview update right away even before clicking <strong>Print ZipGrade</strong> or pressing <strong>Ctrl+P</strong>.</div>
       </div>
 
       <div class="row" style="margin-top: 12px; align-items: center;">
@@ -928,6 +939,9 @@
   let savedScores = [];
   let pendingKeys = [];
   let pendingGrades = [];
+
+  let selectedPaperKey = "long";
+  let selectedLayoutKey = "4up";
 
   let studentAnswers = {};
   let mistakeItems = new Set();
@@ -1074,13 +1088,11 @@
   }
 
   function getSelectedPrintOptions() {
-    const paperKey = document.getElementById("printPaperSizeSelect").value || "long";
-    const layoutKey = document.getElementById("printLayoutSelect").value || "4up";
     return {
-      paperKey,
-      layoutKey,
-      paper: PAPER_CONFIGS[paperKey] || PAPER_CONFIGS.long,
-      layout: LAYOUT_CONFIGS[layoutKey] || LAYOUT_CONFIGS["4up"]
+      paperKey: selectedPaperKey,
+      layoutKey: selectedLayoutKey,
+      paper: PAPER_CONFIGS[selectedPaperKey] || PAPER_CONFIGS.long,
+      layout: LAYOUT_CONFIGS[selectedLayoutKey] || LAYOUT_CONFIGS["4up"]
     };
   }
 
@@ -1127,7 +1139,31 @@
     `;
   }
 
+  function syncOptionButtonStates() {
+    Object.keys(PAPER_CONFIGS).forEach(k => {
+      const btn = document.getElementById(`paperBtn_${k}`);
+      if (btn) btn.classList.toggle("active", k === selectedPaperKey);
+    });
+    Object.keys(LAYOUT_CONFIGS).forEach(k => {
+      const btn = document.getElementById(`layoutBtn_${k}`);
+      if (btn) btn.classList.toggle("active", k === selectedLayoutKey);
+    });
+  }
+
+  function selectPaperSize(paperKey) {
+    if (!PAPER_CONFIGS[paperKey]) return;
+    selectedPaperKey = paperKey;
+    onPrintOptionsChange();
+  }
+
+  function selectSheetLayout(layoutKey) {
+    if (!LAYOUT_CONFIGS[layoutKey]) return;
+    selectedLayoutKey = layoutKey;
+    onPrintOptionsChange();
+  }
+
   function onPrintOptionsChange() {
+    syncOptionButtonStates();
     const opts = getSelectedPrintOptions();
     const badge = document.getElementById("printSpecBadge");
     if (badge) {
@@ -1804,20 +1840,120 @@
 
     isSheetGenerated = true;
     lastGeneratedCfg = cfg;
-    document.getElementById("printNowBtn").disabled = false;
-    document.getElementById("downloadSheetBtn").disabled = false;
+    document.getElementById("printZipGradeBtn").disabled = false;
     document.getElementById("sheetGeneratedOutput").classList.remove("hidden");
   }
 
-  function printGeneratedSheet() {
-    if (!isSheetGenerated || !lastGeneratedCfg) {
-      const cfg = getValidatedBuilderConfig();
-      if (cfg.error) return showAlert("keySaveAlert", cfg.error, false);
-      renderSheetPreviewFromConfig(cfg);
+  function buildStandalonePrintHtml(cfg, opts) {
+    const sheetCss = document.getElementById("sheetStyles").textContent;
+    const sheetHtml = document.getElementById("printableSheetContainer").outerHTML;
+    const pad = opts.layoutKey === "1up" ? "6mm" : "3.5mm";
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(cfg.subject)} — ${escapeHtml(cfg.testType)} (${escapeHtml(opts.paper.label)} • ${escapeHtml(opts.layout.label)})</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #e2e8f0;
+      font-family: Arial, Helvetica, sans-serif;
     }
+    .print-bar {
+      max-width: 215.9mm;
+      margin: 0 auto 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .print-bar button {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    ${sheetCss}
+    @media print {
+      @page { size: ${opts.paper.pageCssSize}; margin: 6mm; }
+      body {
+        padding: 0;
+        background: #fff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-bar { display: none !important; }
+      .nup-sheet {
+        width: ${opts.paper.printW};
+        height: ${opts.paper.printH};
+        padding: ${pad};
+        gap: ${pad};
+        border: none;
+        margin: 0;
+      }
+      .q-grid-frame .corner-mark {
+        background: #000 !important;
+        border: 1px solid #000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .q-grid-frame .qr-mark {
+        background: #fff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <span><strong>${escapeHtml(cfg.school)}</strong> • ${escapeHtml(cfg.subject)} — ${escapeHtml(cfg.testType)} (${escapeHtml(opts.paper.label)} • ${escapeHtml(opts.layout.label)})</span>
+    <button type="button" onclick="window.print()">Print Sheet Now</button>
+  </div>
+  ${sheetHtml}
+</body>
+</html>`;
+  }
+
+  function openPrintZipGradeTab() {
+    let cfg = lastGeneratedCfg;
+    if (!isSheetGenerated || !cfg) {
+      const built = getValidatedBuilderConfig();
+      if (built.error) return showAlert("keySaveAlert", built.error, false);
+      renderSheetPreviewFromConfig(built);
+      cfg = built;
+    }
+
     const opts = getSelectedPrintOptions();
     updateDynamicPrintMediaStyle(opts);
-    window.print();
+
+    const htmlDoc = buildStandalonePrintHtml(cfg, opts);
+    const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+
+    const newTab = window.open(blobUrl, "_blank");
+    if (!newTab) {
+      showAlert(
+        "keySaveAlert",
+        "Pop-up blocked by browser. Allow pop-ups for this site and click 'Print ZipGrade (Opens New Tab)' again.",
+        false,
+        "alert-warn"
+      );
+    }
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
   }
 
   async function saveKeyAndGenerateSheet() {
@@ -1905,110 +2041,6 @@
     }
   }
 
-  function downloadPrintableHtml() {
-    if (!isSheetGenerated || !lastGeneratedCfg) {
-      const cfg = getValidatedBuilderConfig();
-      if (cfg.error) return showAlert("keySaveAlert", cfg.error, false);
-      renderSheetPreviewFromConfig(cfg);
-    }
-
-    const opts = getSelectedPrintOptions();
-    const sheetCss = document.getElementById("sheetStyles").textContent;
-    const sheetHtml = document.getElementById("printableSheetContainer").outerHTML;
-    const pad = opts.layoutKey === "1up" ? "6mm" : "3.5mm";
-    const safeSlug = `${opts.layout.slug}-${opts.paper.slug}-${lastGeneratedCfg.subject}-${lastGeneratedCfg.testType}-${lastGeneratedCfg.count}items`
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-
-    const standaloneDoc = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>${escapeHtml(lastGeneratedCfg.school)} — ${escapeHtml(opts.layout.label)} (${escapeHtml(opts.paper.label)})</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 16px;
-      background: #e2e8f0;
-      font-family: Arial, Helvetica, sans-serif;
-    }
-    .toolbar {
-      max-width: 215.9mm;
-      margin: 0 auto 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      background: #1e293b;
-      color: #fff;
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-    }
-    .toolbar button {
-      background: #16a34a;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      padding: 8px 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    ${sheetCss}
-    @media print {
-      @page { size: ${opts.paper.pageCssSize}; margin: 6mm; }
-      body {
-        padding: 0;
-        background: #fff;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .toolbar { display: none; }
-      .nup-sheet {
-        width: ${opts.paper.printW};
-        height: ${opts.paper.printH};
-        padding: ${pad};
-        gap: ${pad};
-        border: none;
-        margin: 0;
-      }
-      .q-grid-frame .corner-mark {
-        background: #000 !important;
-        border: 1px solid #000 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .q-grid-frame .qr-mark {
-        background: #fff !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="toolbar">
-    <span><strong>${escapeHtml(lastGeneratedCfg.school)}</strong> • ${escapeHtml(lastGeneratedCfg.subject)} • ${escapeHtml(lastGeneratedCfg.testType)} (${escapeHtml(lastGeneratedCfg.keyId)})</span>
-    <button onclick="window.print()">Print ${escapeHtml(opts.paper.label)} — ${escapeHtml(opts.layout.label)}</button>
-  </div>
-  ${sheetHtml}
-</body>
-</html>`;
-
-    const blob = new Blob([standaloneDoc], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${safeSlug || "answer-sheet"}.html`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   /* ==================== AUTO CAMERA SCANNER (3 CORNERS + QR KEY) ==================== */
   function setCornerBoxesLocked(locked) {
     ["boxTL", "boxTR", "boxBL", "boxBR"].forEach(id => {
@@ -2041,7 +2073,7 @@
       document.getElementById("rearmAutoBtn").disabled = false;
       document.getElementById("stopCamBtn").disabled = false;
       document.getElementById("autoBadge").innerText = "Align items grid (3 black corners + top-right QR)...";
-      document.getElementById("scanStatus").innerText = "Auto-scanner active: move close so only the items grid fills the 4 guide boxes.";
+      document.getElementById("scanStatus").innerText = "Auto-scanner active: works across Long, Short & A4 (1-Up, 2-Up, 4-Up).";
 
       watchTimer = setInterval(checkCornersAndAutoScan, 180);
     } catch (err) {
