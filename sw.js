@@ -1,4 +1,4 @@
-const CACHE_NAME = "dranhs-zipgrade-v2";
+const CACHE_NAME = "dranhs-zipgrade-v4";
 
 const ASSETS_TO_CACHE = [
   "./",
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Always let Google Apps Script requests go straight to the network
+  // Always let Google Apps Script API requests go straight to the network
   if (url.hostname === "script.google.com") {
     return;
   }
@@ -44,7 +44,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests (HTML pages): network-first with offline fallback to index.html
+  // Navigation requests: network-first with offline fallback to index.html
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
@@ -58,7 +58,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets (index.html, manifest.json, qrcode.js, jsqr.js): cache-first, update in background
+  // Static assets: cache-first with background refresh
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
