@@ -4,10 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#1e293b">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
   <title>DRANHS ZipGrade Suite</title>
+  <script src="./qrcode.js"></script>
+  <script src="./jsqr.js"></script>
   <style id="coreStyles">
     :root {
       --primary: #2563eb;
@@ -18,6 +21,7 @@
       --border: #cbd5e1;
       --success: #16a34a;
       --danger: #dc2626;
+      --warn: #d97706;
     }
     * { box-sizing: border-box; }
     body {
@@ -35,8 +39,24 @@
       top: 0;
       z-index: 20;
     }
+    .topbar-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .topbar-title { font-size: 17px; font-weight: 700; }
     .topbar-sub { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+    .net-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #16a34a;
+      color: #fff;
+    }
+    .net-pill.offline { background: #d97706; color: #fff; }
 
     .nav-tabs {
       display: flex;
@@ -95,6 +115,7 @@
     button:disabled { background: #94a3b8; cursor: not-allowed; }
     button.secondary { background: #475569; }
     button.success { background: var(--success); }
+    button.warn { background: var(--warn); }
 
     .camera-box {
       position: relative;
@@ -114,13 +135,13 @@
     }
     .guide-overlay {
       position: absolute;
-      inset: 5%;
+      inset: 7%;
       pointer-events: none;
     }
     .corner-box {
       position: absolute;
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border: 3px solid #38bdf8;
       background: rgba(56, 189, 248, 0.12);
       border-radius: 4px;
@@ -131,7 +152,7 @@
       background: rgba(34, 197, 94, 0.25);
     }
     .cb-tl { top: 0; left: 0; }
-    .cb-tr { top: 0; right: 0; }
+    .cb-tr { top: 0; right: 0; border-style: dashed; }
     .cb-bl { bottom: 0; left: 0; }
     .cb-br { bottom: 0; right: 0; }
 
@@ -242,8 +263,38 @@
     }
     .alert-ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .alert-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
     .hidden { display: none !important; }
     .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .score-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+    .score-table th, .score-table td {
+      border: 1px solid #e2e8f0;
+      padding: 7px 8px;
+      text-align: left;
+    }
+    .score-table th { background: #f8fafc; font-weight: 700; }
+    .badge-pending {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-synced {
+      background: #dcfce7;
+      color: #166534;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
   </style>
 
   <style id="sheetStyles">
@@ -259,26 +310,12 @@
       width: 190mm;
       min-height: 274mm;
       margin: 0 auto;
-      padding: 15mm 12mm 14mm;
+      padding: 10mm 12mm 12mm;
       background: #fff;
       color: #000;
       border: 1px solid #94a3b8;
       font-family: Arial, Helvetica, sans-serif;
     }
-    .corner-mark {
-      position: absolute;
-      width: 11mm;
-      height: 11mm;
-      background: #000 !important;
-      border: 1px solid #000;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .cm-tl { top: 4mm; left: 4mm; }
-    .cm-tr { top: 4mm; right: 4mm; }
-    .cm-bl { bottom: 4mm; left: 4mm; }
-    .cm-br { bottom: 4mm; right: 4mm; }
-
     .ps-header {
       text-align: center;
       border-bottom: 1.5px solid #000;
@@ -335,31 +372,55 @@
       border: 1px solid #cbd5e1;
       background: #f8fafc;
       padding: 5px 8px;
-      margin-bottom: 9px;
+      margin-bottom: 10px;
     }
-    .ps-cols {
-      display: grid;
-      gap: 9mm;
+
+    .grid-frame {
+      position: relative;
+      border: 1px dashed #94a3b8;
+      border-radius: 4px;
+      padding: 15mm 14mm 14mm;
       margin-top: 4px;
     }
-    .ps-col {
-      display: flex;
-      flex-direction: column;
-      gap: 3.6mm;
+    .grid-frame .corner-mark {
+      position: absolute;
+      width: 9.5mm;
+      height: 9.5mm;
+      background: #000 !important;
+      border: 1px solid #000 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .ps-row {
+    .grid-frame .qr-mark {
+      position: absolute;
+      top: 1.5mm;
+      right: 1.5mm;
+      width: 12.5mm;
+      height: 12.5mm;
+      padding: 0.6mm;
+      background: #fff !important;
+      border: 0.8px solid #000 !important;
       display: flex;
       align-items: center;
-      gap: 5.5px;
-      height: 6.4mm;
+      justify-content: center;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .ps-qnum {
-      width: 20px;
-      text-align: right;
-      font-size: 10px;
-      font-weight: 700;
-      margin-right: 2px;
+    .grid-frame .qr-mark svg,
+    .grid-frame .qr-mark table,
+    .grid-frame .qr-mark img {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
     }
+    .grid-frame .cm-tl { top: 2mm; left: 2mm; }
+    .grid-frame .cm-bl { bottom: 2mm; left: 2mm; }
+    .grid-frame .cm-br { bottom: 2mm; right: 2mm; }
+
+    .ps-cols { display: grid; gap: 8mm; }
+    .ps-col { display: flex; flex-direction: column; gap: 3.5mm; }
+    .ps-row { display: flex; align-items: center; gap: 5.5px; height: 6.4mm; }
+    .ps-qnum { width: 20px; text-align: right; font-size: 10px; font-weight: 700; margin-right: 2px; }
     .ps-bubble {
       width: 6.2mm;
       height: 6.2mm;
@@ -372,7 +433,6 @@
       font-weight: 700;
     }
 
-    /* Long Bond (8.5 x 13 in = 215.9mm x 330.2mm) 4-Up Layout with System Cut Lines */
     .long-bond-sheet {
       position: relative;
       width: 215.9mm;
@@ -424,102 +484,90 @@
     .quad-sheet {
       position: relative;
       border: 1px solid #cbd5e1;
-      padding: 13mm 4.5mm 13mm;
+      padding: 3.5mm 3.5mm 3.5mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
       background: #fff;
     }
-    .quad-sheet .corner-mark {
-      width: 11mm;
-      height: 11mm;
-      background: #000 !important;
-      border: 1px solid #000;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .quad-sheet .cm-tl { top: 2mm; left: 2mm; }
-    .quad-sheet .cm-tr { top: 2mm; right: 2mm; }
-    .quad-sheet .cm-bl { bottom: 2mm; left: 2mm; }
-    .quad-sheet .cm-br { bottom: 2mm; right: 2mm; }
 
     .q-header {
       text-align: center;
       border-bottom: 1px solid #000;
-      padding-bottom: 2.5px;
-      margin: 0 9mm 3px;
+      padding-bottom: 2px;
+      margin: 0 1mm 2.5px;
     }
-    .q-school {
-      font-size: 8px;
-      font-weight: 700;
-      text-transform: uppercase;
-      line-height: 1.15;
-    }
-    .q-subject {
-      font-size: 7.2px;
-      font-weight: 700;
-      line-height: 1.15;
-      margin-top: 1px;
-    }
-    .q-test-type {
-      font-size: 6.8px;
-      line-height: 1.15;
-      margin-top: 0.5px;
-    }
+    .q-school { font-size: 7.8px; font-weight: 700; text-transform: uppercase; line-height: 1.15; }
+    .q-subject { font-size: 7px; font-weight: 700; line-height: 1.15; margin-top: 1px; }
+    .q-test-type { font-size: 6.6px; line-height: 1.15; margin-top: 0.5px; }
 
     .q-student-grid {
       display: grid;
       grid-template-columns: 1.75fr 1fr;
       gap: 3px;
-      margin: 0 7.5mm 3.5px;
+      margin: 0 1mm 3px;
     }
     .q-write-box {
       border: 0.8px solid #000;
       border-radius: 2px;
-      padding: 2px 4px 3px;
-      min-height: 8.2mm;
+      padding: 2px 4px 2.5px;
+      min-height: 8mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
-    .q-write-label {
-      font-size: 6.2px;
-      font-weight: 700;
-      text-transform: uppercase;
-      line-height: 1;
-    }
-    .q-write-line {
-      border-bottom: 0.8px solid #000;
-      height: 4.5mm;
-      width: 100%;
-    }
+    .q-write-label { font-size: 6.2px; font-weight: 700; text-transform: uppercase; line-height: 1; }
+    .q-write-line { border-bottom: 0.8px solid #000; height: 4.3mm; width: 100%; }
 
-    .q-cols {
-      display: grid;
-      gap: 2.2mm;
-      margin: 1px 2mm 0;
+    .q-grid-frame {
+      position: relative;
+      border: 0.8px dashed #94a3b8;
+      border-radius: 2px;
+      padding: 8.5mm 8mm 7.5mm;
       flex: 1;
-      align-content: start;
-    }
-    .q-col {
       display: flex;
       flex-direction: column;
-      gap: 1.15mm;
     }
-    .q-item-row {
+    .q-grid-frame .corner-mark {
+      position: absolute;
+      width: 5.5mm;
+      height: 5.5mm;
+      background: #000 !important;
+      border: 0.8px solid #000 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .q-grid-frame .qr-mark {
+      position: absolute;
+      top: 1mm;
+      right: 1mm;
+      width: 7.5mm;
+      height: 7.5mm;
+      padding: 0.4mm;
+      background: #fff !important;
+      border: 0.6px solid #000 !important;
       display: flex;
       align-items: center;
-      gap: 2.2px;
-      height: 4mm;
+      justify-content: center;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .q-num {
-      width: 10.5px;
-      text-align: right;
-      font-size: 6.5px;
-      font-weight: 700;
-      margin-right: 0.5px;
+    .q-grid-frame .qr-mark svg,
+    .q-grid-frame .qr-mark table,
+    .q-grid-frame .qr-mark img {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
     }
+    .q-grid-frame .cm-tl { top: 1mm; left: 1mm; }
+    .q-grid-frame .cm-bl { bottom: 1mm; left: 1mm; }
+    .q-grid-frame .cm-br { bottom: 1mm; right: 1mm; }
+
+    .q-cols { display: grid; gap: 2mm; flex: 1; align-content: start; }
+    .q-col { display: flex; flex-direction: column; gap: 1.1mm; }
+    .q-item-row { display: flex; align-items: center; gap: 2.2px; height: 4mm; }
+    .q-num { width: 10.5px; text-align: right; font-size: 6.5px; font-weight: 700; margin-right: 0.5px; }
     .q-bubble {
       width: 3.85mm;
       height: 3.85mm;
@@ -540,8 +588,8 @@
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      .topbar, .no-print, #tabScan, #tabKey, #singleSheetCard { display: none !important; }
-      #tabSheet, #sheetGeneratedOutput, #fourUpCard { display: block !important; }
+      .topbar, .no-print, #tabScan, #tabBuilder, #singleSheetCard { display: none !important; }
+      #tabBuilder, #sheetGeneratedOutput, #fourUpCard { display: block !important; }
       .wrap { max-width: none; padding: 0; margin: 0; }
       .card { box-shadow: none; padding: 0; margin: 0; border: none; }
       .sheet-preview-wrap { background: #fff; padding: 0; margin: 0; overflow: visible; }
@@ -555,9 +603,16 @@
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      .corner-mark {
+      .grid-frame .corner-mark,
+      .q-grid-frame .corner-mark {
         background: #000 !important;
         border: 1px solid #000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .grid-frame .qr-mark,
+      .q-grid-frame .qr-mark {
+        background: #fff !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -567,12 +622,16 @@
 <body>
 
 <div class="topbar">
-  <div class="topbar-title">DRANHS ZipGrade Suite</div>
-  <div class="topbar-sub">Auto-Scanner • Answer Key Creator • 4-Up Long Bond Generator</div>
+  <div class="topbar-row">
+    <div>
+      <div class="topbar-title">DRANHS ZipGrade Suite</div>
+      <div class="topbar-sub">Unified Key + 4-Up Sheet Builder • Offline Scanner & Grader</div>
+    </div>
+    <span class="net-pill" id="netStatusPill">Online</span>
+  </div>
   <div class="nav-tabs">
     <button type="button" class="nav-tab active" id="navScan" onclick="switchTab('scan')">1. Scan & Grade</button>
-    <button type="button" class="nav-tab" id="navKey" onclick="switchTab('key')">2. Answer Keys</button>
-    <button type="button" class="nav-tab" id="navSheet" onclick="switchTab('sheet')">3. Generate Sheet</button>
+    <button type="button" class="nav-tab" id="navBuilder" onclick="switchTab('builder')">2. Create Key & Sheet</button>
   </div>
 </div>
 
@@ -607,7 +666,7 @@
     </div>
 
     <div class="card">
-      <h3>Auto-Align 4 Corners & Scan</h3>
+      <h3>Auto-Align Items Grid (3 Corners + QR) & Scan</h3>
       <div class="row">
         <button type="button" id="startCamBtn" onclick="startCamera()">Open Rear Camera</button>
         <button type="button" class="secondary" id="rearmAutoBtn" onclick="rearmAutoScan()" disabled>Scan Another Sheet</button>
@@ -622,7 +681,7 @@
           <div class="corner-box cb-bl" id="boxBL"></div>
           <div class="corner-box cb-br" id="boxBR"></div>
         </div>
-        <div class="auto-badge" id="autoBadge">Turn on camera to auto-align 4 corners</div>
+        <div class="auto-badge" id="autoBadge">Align items grid (3 black corners + top-right QR)</div>
       </div>
 
       <div class="row" style="margin-top: 10px; align-items: center;">
@@ -632,7 +691,7 @@
         </div>
         <div class="col">
           <div class="hint">
-            Fit the 4 black corner squares inside the 4 corner boxes. Only solidly shaded bubbles count; <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
+            Fit the <strong>items grid</strong> inside the 4 guide boxes (3 black corners + top-right QR code to auto-select the linked answer key). <strong>2+ shaded bubbles</strong> on an item are flagged as a <strong>Mistake</strong>.
           </div>
         </div>
       </div>
@@ -646,57 +705,31 @@
         <h3 style="margin:0;">Verify / Edit Answers (<span id="itemCountLabel">0</span> Items)</h3>
         <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearAllAnswers()">Clear All</button>
       </div>
-      <div class="hint">Tap a bubble to toggle it, or type 1=A, 2=B, 3=C, 4=D, 5=E. Items with 2+ shaded bubbles are marked as a mistake.</div>
+      <div class="hint">Tap a bubble to toggle it, or type 1=A, 2=B, 3=C, 4=D, 5=E.</div>
       <div id="bubbleList" class="bubble-list"></div>
-      <button type="button" class="success" id="saveGradeBtn" style="width:100%; margin-top:12px;" onclick="submitGrade()">Check & Save Score to Google Sheets</button>
+
+      <div class="row" style="margin-top:12px;">
+        <button type="button" class="success" id="saveGradeBtn" style="flex:2;" onclick="submitGrade()">Check & Save Score</button>
+        <button type="button" class="warn" id="syncNowBtn" style="flex:1;" onclick="syncAllPending()">Sync (<span id="pendingCountSpan">0</span>)</button>
+      </div>
       <div id="resultAlert" class="alert hidden"></div>
     </div>
-  </div>
 
-  <!-- ==================== TAB 2: ANSWER KEY CREATOR ==================== -->
-  <div id="tabKey" class="hidden">
     <div class="card">
-      <h3>Create / Update Subject & Answer Key</h3>
-      <div class="row">
-        <div class="col">
-          <label>Subject Name</label>
-          <input type="text" id="akSubjectInput" list="subjectSuggestions" placeholder="e.g., General Mathematics">
-          <datalist id="subjectSuggestions"></datalist>
-        </div>
-        <div class="col">
-          <label>Test / Quiz Name</label>
-          <input type="text" id="akTestTypeInput" placeholder="e.g., Term 1 - Summative Test 1">
-        </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h3 style="margin:0;">Saved / Graded Scores (<span id="savedScoresCount">0</span>)</h3>
+        <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="exportScoresCsv()">Export CSV</button>
       </div>
-
-      <div class="row">
-        <div class="col">
-          <label>Number of Items</label>
-          <select id="akItemCountSelect" onchange="renderAnswerKeyBuilder()">
-            <option value="20">20 Items</option>
-            <option value="30">30 Items</option>
-            <option value="40">40 Items</option>
-            <option value="50">50 Items</option>
-            <option value="60" selected>60 Items</option>
-          </select>
-        </div>
-        <div class="col" style="display:flex; align-items:flex-end;">
-          <button type="button" class="secondary" style="width:100%;" onclick="clearKeyBuilder()">Clear Key Selections</button>
-        </div>
-      </div>
-
-      <div class="hint">Tap A–E or type 1=A, 2=B, 3=C, 4=D, 5=E for each item, then save to Google Sheets.</div>
-      <div id="akBubbleList" class="bubble-list"></div>
-
-      <button type="button" class="success" id="saveKeyBtn" style="width:100%; margin-top:12px;" onclick="saveNewAnswerKey()">Save Answer Key to Google Sheets</button>
-      <div id="keySaveAlert" class="alert hidden"></div>
+      <div class="hint">Saved locally first so grading works offline, then synced to Google Sheets when online.</div>
+      <div id="savedScoresBox" class="hint">No scores recorded yet.</div>
     </div>
   </div>
 
-  <!-- ==================== TAB 3: GENERATE ANSWER SHEET ==================== -->
-  <div id="tabSheet" class="hidden">
+  <!-- ==================== TAB 2: COMBINED KEY + SHEET BUILDER ==================== -->
+  <div id="tabBuilder" class="hidden">
     <div class="card no-print">
-      <h3>Answer Sheet Details (Required Before Generating)</h3>
+      <h3>Create Answer Key & Generate Answer Sheet Together</h3>
+      <div class="hint">Saving once creates a linked <strong>Key ID</strong>, saves the answer key locally and to Google Sheets, embeds the key into the items-grid QR code, and renders the 4-Up Long Bond sheet.</div>
 
       <div class="row">
         <div class="col">
@@ -705,7 +738,8 @@
         </div>
         <div class="col">
           <label>Subject *</label>
-          <input type="text" id="sheetSubjectInput" list="subjectSuggestions" value="General Mathematics" placeholder="Enter subject">
+          <input type="text" id="akSubjectInput" list="subjectSuggestions" placeholder="e.g., General Mathematics">
+          <datalist id="subjectSuggestions"></datalist>
         </div>
       </div>
 
@@ -727,7 +761,7 @@
         </div>
         <div class="col">
           <label>Number of Items *</label>
-          <select id="sheetItemCountSelect">
+          <select id="akItemCountSelect" onchange="renderAnswerKeyBuilder()">
             <option value="20">20 Items (2 Columns)</option>
             <option value="30">30 Items (2 Columns)</option>
             <option value="40">40 Items (2 Columns)</option>
@@ -742,24 +776,29 @@
         <input type="text" id="sheetCustomTestInput" placeholder="e.g., Diagnostic Test, Performance Task 1, Long Quiz">
       </div>
 
-      <div class="row" style="margin-top: 14px;">
-        <button type="button" onclick="generateValidatedSheet()">Generate Answer Sheet</button>
-        <button type="button" class="success" id="downloadFourUpBtn" onclick="downloadFourUpHtml()" disabled>Download 4-Up Sheet HTML</button>
+      <div class="row" style="margin-top: 10px; align-items: center;">
+        <div class="col">
+          <h4 style="margin:0;">Answer Key Selections</h4>
+          <div class="hint" style="margin-top:2px;">Tap A–E or type 1=A, 2=B, 3=C, 4=D, 5=E for each item.</div>
+        </div>
+        <div class="col" style="text-align:right;">
+          <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearKeyBuilder()">Clear Key Selections</button>
+        </div>
       </div>
-      <div id="sheetFormAlert" class="alert hidden"></div>
-      <div class="hint">The 4-Up Long Bond layout below shows the exact cut lines where the four answer sheets are separated for scanning.</div>
+      <div id="akBubbleList" class="bubble-list"></div>
+
+      <div class="row" style="margin-top: 14px;">
+        <button type="button" class="success" id="saveKeyBtn" style="flex:2;" onclick="saveKeyAndGenerateSheet()">Save Key & Generate Answer Sheet</button>
+        <button type="button" id="downloadFourUpBtn" style="flex:1;" onclick="downloadFourUpHtml()" disabled>Download 4-Up HTML</button>
+      </div>
+      <div id="keySaveAlert" class="alert hidden"></div>
     </div>
 
     <div id="sheetGeneratedOutput" class="hidden">
       <div class="card" id="singleSheetCard">
-        <h4>Single Answer Sheet Preview</h4>
+        <h4>Single Answer Sheet Preview (<span id="generatedKeyIdBadge"></span>)</h4>
         <div class="sheet-preview-wrap">
           <div class="print-sheet" id="printableSheetBox">
-            <div class="corner-mark cm-tl"></div>
-            <div class="corner-mark cm-tr"></div>
-            <div class="corner-mark cm-bl"></div>
-            <div class="corner-mark cm-br"></div>
-
             <div class="ps-header">
               <div class="ps-school" id="psSchoolName"></div>
               <div class="ps-subject" id="psSubjectLine"></div>
@@ -781,14 +820,20 @@
               <strong>SHADING GUIDE:</strong> Shade the circle completely using dark pencil or black/blue pen. Shading <strong>two or more circles</strong> on the same item automatically marks that item as a <strong>mistake (0 pts)</strong>.
             </div>
 
-            <div class="ps-cols" id="psColsContainer"></div>
+            <div class="grid-frame">
+              <div class="corner-mark cm-tl"></div>
+              <div class="qr-mark" id="psQrBox"></div>
+              <div class="corner-mark cm-bl"></div>
+              <div class="corner-mark cm-br"></div>
+              <div class="ps-cols" id="psColsContainer"></div>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="card" id="fourUpCard">
         <h4>Long Bond (8.5 × 13 in) — 4 Answer Sheets With System Cut Lines</h4>
-        <div class="hint no-print">Red dashed lines show where the system marks cut lines between the four sheets so each sheet keeps all four black corner registration squares intact.</div>
+        <div class="hint no-print">Each sheet has 3 black corner marks + a top-right QR code around its items portion, with red dashed cut lines between sheets.</div>
         <div class="sheet-preview-wrap">
           <div class="long-bond-sheet" id="longBondFourUpBox">
             <div class="cut-line-h"></div>
@@ -806,16 +851,28 @@
 <script>
   const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzFDH2qeCJiKBKJgvNdAP1SzMSgoLBZGH3mscRBWfoVEWhlGmtGf051BV-MFEtqRrW_CA/exec";
 
+  const STORAGE_KEYS = {
+    DATA: "dranhs_zipgrade_data_v2",
+    SCORES: "dranhs_zipgrade_scores_v2",
+    PENDING_KEYS: "dranhs_zipgrade_pending_keys_v2",
+    PENDING_GRADES: "dranhs_zipgrade_pending_grades_v2"
+  };
+
   const CHOICES = ["A", "B", "C", "D", "E"];
   const NUM_TO_LETTER = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E" };
   const LETTER_TO_NUM = { "A": "1", "B": "2", "C": "3", "D": "4", "E": "5" };
 
   let appData = { subjects: [], keys: [] };
+  let savedScores = [];
+  let pendingKeys = [];
+  let pendingGrades = [];
+
   let studentAnswers = {};
   let mistakeItems = new Set();
   let newKeyAnswers = {};
   let isSheetGenerated = false;
   let lastGeneratedCfg = null;
+  let lastDecodedQrRaw = "";
 
   let mediaStream = null;
   let capturedImage = null;
@@ -826,14 +883,94 @@
   const workCanvas = document.createElement("canvas");
   const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
 
+  function createKeyId(subject, testType, numItems) {
+    let h = 2166136261;
+    const raw = `${subject}|${testType}|${numItems}`;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return "K-" + (h >>> 0).toString(16).toUpperCase().padStart(8, "0");
+  }
+
+  function updateNetworkIndicator() {
+    const pill = document.getElementById("netStatusPill");
+    const online = navigator.onLine;
+    pill.innerText = online ? "Online" : "Offline Mode";
+    pill.classList.toggle("offline", !online);
+  }
+
+  function saveLocalStore() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify(appData));
+      localStorage.setItem(STORAGE_KEYS.SCORES, JSON.stringify(savedScores));
+      localStorage.setItem(STORAGE_KEYS.PENDING_KEYS, JSON.stringify(pendingKeys));
+      localStorage.setItem(STORAGE_KEYS.PENDING_GRADES, JSON.stringify(pendingGrades));
+    } catch (e) {}
+    updatePendingBadge();
+  }
+
+  function loadLocalStore() {
+    try {
+      const rawData = localStorage.getItem(STORAGE_KEYS.DATA);
+      if (rawData) {
+        const parsed = JSON.parse(rawData);
+        appData = {
+          subjects: Array.isArray(parsed.subjects) ? parsed.subjects : [],
+          keys: Array.isArray(parsed.keys) ? parsed.keys.map(k => ({
+            ...k,
+            keyId: k.keyId || createKeyId(k.subject, k.testType, k.numItems)
+          })) : []
+        };
+      }
+      const rawScores = localStorage.getItem(STORAGE_KEYS.SCORES);
+      if (rawScores) savedScores = JSON.parse(rawScores) || [];
+
+      const rawPK = localStorage.getItem(STORAGE_KEYS.PENDING_KEYS);
+      if (rawPK) pendingKeys = JSON.parse(rawPK) || [];
+
+      const rawPG = localStorage.getItem(STORAGE_KEYS.PENDING_GRADES);
+      if (rawPG) pendingGrades = JSON.parse(rawPG) || [];
+    } catch (e) {}
+    updatePendingBadge();
+  }
+
+  function updatePendingBadge() {
+    const totalPending = pendingKeys.length + pendingGrades.length;
+    const el = document.getElementById("pendingCountSpan");
+    if (el) el.innerText = totalPending;
+  }
+
+  function mergeRemoteData(remote) {
+    const subjSet = new Set(appData.subjects);
+    (remote.subjects || []).forEach(s => { if (s) subjSet.add(s); });
+
+    const keyMap = new Map();
+    (appData.keys || []).forEach(k => keyMap.set(`${k.subject}|||${k.testType}`, k));
+    (remote.keys || []).forEach(k => {
+      if (k && k.subject && k.testType) {
+        const normalized = {
+          ...k,
+          keyId: k.keyId || createKeyId(k.subject, k.testType, k.numItems)
+        };
+        keyMap.set(`${k.subject}|||${k.testType}`, normalized);
+        subjSet.add(k.subject);
+      }
+    });
+
+    appData = {
+      subjects: Array.from(subjSet),
+      keys: Array.from(keyMap.values())
+    };
+    saveLocalStore();
+  }
+
   function switchTab(tab) {
     document.getElementById("tabScan").classList.toggle("hidden", tab !== "scan");
-    document.getElementById("tabKey").classList.toggle("hidden", tab !== "key");
-    document.getElementById("tabSheet").classList.toggle("hidden", tab !== "sheet");
+    document.getElementById("tabBuilder").classList.toggle("hidden", tab !== "builder");
 
     document.getElementById("navScan").classList.toggle("active", tab === "scan");
-    document.getElementById("navKey").classList.toggle("active", tab === "key");
-    document.getElementById("navSheet").classList.toggle("active", tab === "sheet");
+    document.getElementById("navBuilder").classList.toggle("active", tab === "builder");
 
     if (tab !== "scan") stopCamera();
   }
@@ -866,6 +1003,125 @@
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
 
+  function buildQrPayload(cfg) {
+    return JSON.stringify({
+      v: 2,
+      kid: cfg.keyId,
+      subj: cfg.subject,
+      test: cfg.testType,
+      items: cfg.count
+    });
+  }
+
+  function renderQrMarkup(payloadText) {
+    if (typeof qrcode === "function") {
+      try {
+        const qr = qrcode(0, "M");
+        qr.addData(String(payloadText || "").slice(0, 140));
+        qr.make();
+        return qr.createSvgTag({ scalable: true, margin: 1 });
+      } catch (e) {}
+    }
+
+    const size = 21;
+    const c = document.createElement("canvas");
+    c.width = 147;
+    c.height = 147;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    let hash = 2166136261;
+    const text = String(payloadText || "");
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    const scale = c.width / size;
+    const drawFinder = (ox, oy) => {
+      for (let r = 0; r < 7; r++) {
+        for (let col = 0; col < 7; col++) {
+          const border = r === 0 || r === 6 || col === 0 || col === 6;
+          const center = r >= 2 && r <= 4 && col >= 2 && col <= 4;
+          if (border || center) {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect((ox + col) * scale, (oy + r) * scale, Math.ceil(scale), Math.ceil(scale));
+          }
+        }
+      }
+    };
+
+    drawFinder(0, 0);
+    drawFinder(size - 7, 0);
+    drawFinder(0, size - 7);
+
+    for (let r = 0; r < size; r++) {
+      for (let col = 0; col < size; col++) {
+        const inTL = r < 8 && col < 8;
+        const inTR = r < 8 && col >= size - 8;
+        const inBL = r >= size - 8 && col < 8;
+        if (inTL || inTR || inBL) continue;
+        const bit = ((hash >>> ((r * size + col) % 24)) ^ (r * 7 + col * 13)) & 1;
+        if (bit) {
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(col * scale, r * scale, Math.ceil(scale), Math.ceil(scale));
+        }
+      }
+    }
+
+    return `<img src="${c.toDataURL("image/png")}" alt="Sheet QR" style="width:100%;height:100%;object-fit:contain;display:block;">`;
+  }
+
+  function selectKeyByParsedQr(parsed) {
+    const subjSel = document.getElementById("subjectSelect");
+    const keySel = document.getElementById("keySelect");
+
+    let matchedKey = null;
+    if (parsed.kid) {
+      matchedKey = appData.keys.find(k => k.keyId === parsed.kid) || null;
+    }
+    if (!matchedKey && parsed.subj && parsed.test) {
+      matchedKey = appData.keys.find(k => k.subject === parsed.subj && k.testType === parsed.test) || null;
+    }
+
+    if (matchedKey) {
+      const hasSubj = Array.from(subjSel.options).some(o => o.value === matchedKey.subject);
+      if (hasSubj) {
+        subjSel.value = matchedKey.subject;
+        onSubjectChange();
+        const hasTest = Array.from(keySel.options).some(o => o.value === matchedKey.testType);
+        if (hasTest) {
+          keySel.value = matchedKey.testType;
+          onKeyChange();
+          document.getElementById("scanStatus").innerText =
+            `QR matched key [${matchedKey.keyId}]: ${matchedKey.subject} — ${matchedKey.testType} (${matchedKey.numItems} items).`;
+          return true;
+        }
+      }
+    }
+
+    if (parsed.subj && parsed.test) {
+      document.getElementById("scanStatus").innerText =
+        `QR read "${parsed.subj} — ${parsed.test}" (${parsed.kid || "no ID"}), but no matching key was found yet.`;
+    }
+    return false;
+  }
+
+  function applyQrKeySelection(rawQrText) {
+    if (!rawQrText || rawQrText === lastDecodedQrRaw) return;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawQrText);
+    } catch (e) {
+      return;
+    }
+    if (!parsed || (!parsed.kid && (!parsed.subj || !parsed.test))) return;
+
+    lastDecodedQrRaw = rawQrText;
+    selectKeyByParsedQr(parsed);
+  }
+
   function getActiveKey() {
     const subj = document.getElementById("subjectSelect").value;
     const testType = document.getElementById("keySelect").value;
@@ -881,23 +1137,45 @@
     }
     const sec = document.getElementById("sectionInput").value.trim() || "[Section]";
     banner.innerHTML =
-      `<strong>Key:</strong> ${escapeHtml(keyObj.subject)} — ${escapeHtml(keyObj.testType)} (${keyObj.numItems} items)<br>` +
+      `<strong>Key [${escapeHtml(keyObj.keyId)}]:</strong> ${escapeHtml(keyObj.subject)} — ${escapeHtml(keyObj.testType)} (${keyObj.numItems} items)<br>` +
       `<strong>Sheet Tab:</strong> ${escapeHtml(keyObj.subject)} - ${escapeHtml(sec)} - ${escapeHtml(keyObj.testType)}`;
     banner.classList.remove("hidden");
   }
 
   async function loadInitialData() {
+    loadLocalStore();
+    renderSubjectDropdown();
+    renderSubjectSuggestions();
+    renderSavedScores();
+
+    if (!navigator.onLine) return;
+
     try {
       const res = await fetch(`${APPS_SCRIPT_URL}?action=init`);
       const data = await res.json();
-      appData = {
-        subjects: data.subjects || [],
-        keys: data.keys || []
-      };
+      mergeRemoteData(data);
+      const prevSubj = document.getElementById("subjectSelect").value;
+      const prevKey = document.getElementById("keySelect").value;
       renderSubjectDropdown();
       renderSubjectSuggestions();
+      if (prevSubj && Array.from(document.getElementById("subjectSelect").options).some(o => o.value === prevSubj)) {
+        document.getElementById("subjectSelect").value = prevSubj;
+        onSubjectChange();
+        if (prevKey && Array.from(document.getElementById("keySelect").options).some(o => o.value === prevKey)) {
+          document.getElementById("keySelect").value = prevKey;
+          onKeyChange();
+        }
+      }
+      if (lastDecodedQrRaw) {
+        const cachedQr = lastDecodedQrRaw;
+        lastDecodedQrRaw = "";
+        applyQrKeySelection(cachedQr);
+      }
+      if (pendingKeys.length || pendingGrades.length) {
+        await syncAllPending(true);
+      }
     } catch (err) {
-      showAlert("resultAlert", "Could not load subjects/keys from Google Sheets. Check Apps Script deployment.", false);
+      // Offline or unreachable: localStorage data remains active
     }
   }
 
@@ -910,7 +1188,7 @@
     const sel = document.getElementById("subjectSelect");
     sel.innerHTML = "";
     if (!appData.subjects.length) {
-      sel.innerHTML = `<option value="">-- No Subjects Found --</option>`;
+      sel.innerHTML = `<option value="">-- Create Key & Sheet in Tab 2 --</option>`;
       onSubjectChange();
       return;
     }
@@ -1027,7 +1305,7 @@
     for (let q = 1; q <= total; q++) clearRow(q);
   }
 
-  /* ==================== ANSWER KEY CREATOR LOGIC ==================== */
+  /* ==================== COMBINED ANSWER KEY + SHEET BUILDER ==================== */
   function renderAnswerKeyBuilder() {
     const total = parseInt(document.getElementById("akItemCountSelect").value, 10) || 60;
     const list = document.getElementById("akBubbleList");
@@ -1047,7 +1325,7 @@
           </div>
           <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="ak_n_q${q}" placeholder="1-5" oninput="onKeyNumInput(${q}, this)">
         </div>`;
-      if (preserved[q]) setKeyAnswer(q, preserved[q]);
+      if (q <= total && preserved[q]) setKeyAnswer(q, preserved[q]);
     }
   }
 
@@ -1081,62 +1359,17 @@
     renderAnswerKeyBuilder();
   }
 
-  async function saveNewAnswerKey() {
-    const subject = document.getElementById("akSubjectInput").value.trim();
-    const testType = document.getElementById("akTestTypeInput").value.trim();
-    const numItems = parseInt(document.getElementById("akItemCountSelect").value, 10) || 60;
-
-    if (!subject || !testType) {
-      return alert("Enter both Subject Name and Test / Quiz Name.");
+  function upsertLocalAnswerKey(keyId, subject, testType, numItems, answers) {
+    if (!appData.subjects.includes(subject)) {
+      appData.subjects.push(subject);
     }
-
-    const answers = [];
-    let missing = 0;
-    for (let q = 1; q <= numItems; q++) {
-      const ans = newKeyAnswers[q] || "";
-      if (!ans) missing++;
-      answers.push(ans);
-    }
-
-    if (missing > 0) {
-      const ok = confirm(`${missing} item(s) have no answer selected. Save answer key anyway?`);
-      if (!ok) return;
-    }
-
-    const btn = document.getElementById("saveKeyBtn");
-    btn.disabled = true;
-    btn.innerText = "Saving Answer Key...";
-
-    try {
-      const res = await fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "saveAnswerKey",
-          subject,
-          testType,
-          numItems,
-          answers
-        })
-      });
-      const result = await res.json();
-      if (!result.success) throw new Error(result.error || "Failed to save answer key.");
-
-      showAlert("keySaveAlert", `Saved Answer Key: ${subject} — ${testType} (${numItems} items).`, true);
-      await loadInitialData();
-      document.getElementById("subjectSelect").value = subject;
-      onSubjectChange();
-      document.getElementById("keySelect").value = testType;
-      onKeyChange();
-    } catch (err) {
-      showAlert("keySaveAlert", "Error saving answer key: " + err.message, false);
-    } finally {
-      btn.disabled = false;
-      btn.innerText = "Save Answer Key to Google Sheets";
-    }
+    const idx = appData.keys.findIndex(k => k.subject === subject && k.testType === testType);
+    const keyRecord = { keyId, subject, testType, numItems, answers };
+    if (idx >= 0) appData.keys[idx] = keyRecord;
+    else appData.keys.push(keyRecord);
+    saveLocalStore();
   }
 
-  /* ==================== ANSWER SHEET & 4-UP LONG BOND GENERATOR ==================== */
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -1154,25 +1387,22 @@
     }
   }
 
-  function getValidatedSheetConfig() {
+  function getValidatedBuilderConfig() {
     const school = document.getElementById("sheetSchoolInput").value.trim();
-    const subject = document.getElementById("sheetSubjectInput").value.trim();
+    const subject = document.getElementById("akSubjectInput").value.trim();
     const selectedTest = document.getElementById("sheetTestTypeSelect").value;
     const customTest = document.getElementById("sheetCustomTestInput").value.trim();
-    const count = parseInt(document.getElementById("sheetItemCountSelect").value, 10) || 60;
+    const count = parseInt(document.getElementById("akItemCountSelect").value, 10) || 60;
 
-    if (!school) {
-      return { error: "Please enter the Name of School before generating the answer sheet." };
-    }
-    if (!subject) {
-      return { error: "Please enter the Subject before generating the answer sheet." };
-    }
+    if (!school) return { error: "Please enter the Name of School." };
+    if (!subject) return { error: "Please enter the Subject." };
     if (selectedTest === "Others" && !customTest) {
       return { error: "Please enter the custom Test Type / Name under Others." };
     }
 
     const testType = selectedTest === "Others" ? customTest : selectedTest;
-    return { school, subject, testType, count };
+    const keyId = createKeyId(subject, testType, count);
+    return { keyId, school, subject, testType, count };
   }
 
   function buildSingleSheetColumnsHtml(count, colSizes) {
@@ -1188,7 +1418,7 @@
     }).join("");
   }
 
-  function buildQuadSheetHtml(cfg, quadIndex, colSizes) {
+  function buildQuadSheetHtml(cfg, quadIndex, colSizes, qrMarkup) {
     let qNum = 1;
     const colsHtml = colSizes.map(rowsInCol => {
       let rowsHtml = "";
@@ -1202,11 +1432,6 @@
 
     return `
       <div class="quad-sheet" data-sheet-slot="${quadIndex + 1}">
-        <div class="corner-mark cm-tl"></div>
-        <div class="corner-mark cm-tr"></div>
-        <div class="corner-mark cm-bl"></div>
-        <div class="corner-mark cm-br"></div>
-
         <div class="q-header">
           <div class="q-school">${escapeHtml(cfg.school)}</div>
           <div class="q-subject">${escapeHtml(cfg.subject)}</div>
@@ -1224,33 +1449,32 @@
           </div>
         </div>
 
-        <div class="q-cols" style="grid-template-columns: repeat(${colSizes.length}, 1fr);">${colsHtml}</div>
+        <div class="q-grid-frame">
+          <div class="corner-mark cm-tl"></div>
+          <div class="qr-mark">${qrMarkup}</div>
+          <div class="corner-mark cm-bl"></div>
+          <div class="corner-mark cm-br"></div>
+          <div class="q-cols" style="grid-template-columns: repeat(${colSizes.length}, 1fr);">${colsHtml}</div>
+        </div>
       </div>`;
   }
 
-  function generateValidatedSheet() {
-    const cfg = getValidatedSheetConfig();
-    if (cfg.error) {
-      isSheetGenerated = false;
-      lastGeneratedCfg = null;
-      document.getElementById("downloadFourUpBtn").disabled = true;
-      document.getElementById("sheetGeneratedOutput").classList.add("hidden");
-      showAlert("sheetFormAlert", cfg.error, false);
-      return;
-    }
-
-    document.getElementById("sheetFormAlert").classList.add("hidden");
+  function renderSheetPreviewFromConfig(cfg) {
     const colSizes = getColumnSizes(cfg.count);
+    const qrMarkup = renderQrMarkup(buildQrPayload(cfg));
 
+    document.getElementById("generatedKeyIdBadge").innerText = cfg.keyId;
     document.getElementById("psSchoolName").innerText = cfg.school;
     document.getElementById("psSubjectLine").innerText = cfg.subject;
-    document.getElementById("psTestTypeLine").innerText = `${cfg.testType} • ${cfg.count} Items`;
+    document.getElementById("psTestTypeLine").innerText = `${cfg.testType} • ${cfg.count} Items (${cfg.keyId})`;
+    document.getElementById("psQrBox").innerHTML = qrMarkup;
+
     const singleColsEl = document.getElementById("psColsContainer");
     singleColsEl.style.gridTemplateColumns = `repeat(${colSizes.length}, 1fr)`;
     singleColsEl.innerHTML = buildSingleSheetColumnsHtml(cfg.count, colSizes);
 
     const quadsContainer = document.getElementById("fourUpQuadsContainer");
-    quadsContainer.innerHTML = [0, 1, 2, 3].map(i => buildQuadSheetHtml(cfg, i, colSizes)).join("");
+    quadsContainer.innerHTML = [0, 1, 2, 3].map(i => buildQuadSheetHtml(cfg, i, colSizes, qrMarkup)).join("");
 
     isSheetGenerated = true;
     lastGeneratedCfg = cfg;
@@ -1258,10 +1482,100 @@
     document.getElementById("sheetGeneratedOutput").classList.remove("hidden");
   }
 
+  async function saveKeyAndGenerateSheet() {
+    const cfg = getValidatedBuilderConfig();
+    if (cfg.error) {
+      return showAlert("keySaveAlert", cfg.error, false);
+    }
+
+    const answers = [];
+    let missing = 0;
+    for (let q = 1; q <= cfg.count; q++) {
+      const ans = newKeyAnswers[q] || "";
+      if (!ans) missing++;
+      answers.push(ans);
+    }
+
+    if (missing > 0) {
+      const ok = confirm(`${missing} item(s) have no answer selected. Save answer key and generate sheet anyway?`);
+      if (!ok) return;
+    }
+
+    const payload = {
+      action: "saveAnswerKey",
+      keyId: cfg.keyId,
+      subject: cfg.subject,
+      testType: cfg.testType,
+      numItems: cfg.count,
+      answers
+    };
+
+    upsertLocalAnswerKey(cfg.keyId, cfg.subject, cfg.testType, cfg.count, answers);
+    renderSubjectDropdown();
+    renderSubjectSuggestions();
+    document.getElementById("subjectSelect").value = cfg.subject;
+    onSubjectChange();
+    const keySel = document.getElementById("keySelect");
+    if (Array.from(keySel.options).some(o => o.value === cfg.testType)) {
+      keySel.value = cfg.testType;
+      onKeyChange();
+    }
+
+    renderSheetPreviewFromConfig(cfg);
+
+    if (!navigator.onLine) {
+      pendingKeys = pendingKeys.filter(p => !(p.subject === cfg.subject && p.testType === cfg.testType));
+      pendingKeys.push(payload);
+      saveLocalStore();
+      showAlert(
+        "keySaveAlert",
+        `Saved offline [${cfg.keyId}] & generated sheet for ${cfg.subject} — ${cfg.testType} (${cfg.count} items). Will sync when online.`,
+        true,
+        "alert-warn"
+      );
+      return;
+    }
+
+    const btn = document.getElementById("saveKeyBtn");
+    btn.disabled = true;
+    btn.innerText = "Saving Key & Sheet...";
+
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const result = await res.json();
+      if (!result.success) throw new Error(result.error || "Failed to sync answer key.");
+      pendingKeys = pendingKeys.filter(p => !(p.subject === cfg.subject && p.testType === cfg.testType));
+      saveLocalStore();
+      showAlert(
+        "keySaveAlert",
+        `Saved & synced key [${cfg.keyId}] and generated 4-Up sheet for ${cfg.subject} — ${cfg.testType} (${cfg.count} items).`,
+        true
+      );
+    } catch (err) {
+      pendingKeys = pendingKeys.filter(p => !(p.subject === cfg.subject && p.testType === cfg.testType));
+      pendingKeys.push(payload);
+      saveLocalStore();
+      showAlert(
+        "keySaveAlert",
+        `Saved locally [${cfg.keyId}] & generated sheet (pending Google Sheets sync): ${cfg.subject} — ${cfg.testType}.`,
+        true,
+        "alert-warn"
+      );
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "Save Key & Generate Answer Sheet";
+    }
+  }
+
   function downloadFourUpHtml() {
     if (!isSheetGenerated || !lastGeneratedCfg) {
-      generateValidatedSheet();
-      if (!isSheetGenerated) return;
+      const cfg = getValidatedBuilderConfig();
+      if (cfg.error) return showAlert("keySaveAlert", cfg.error, false);
+      renderSheetPreviewFromConfig(cfg);
     }
 
     const sheetCss = document.getElementById("sheetStyles").textContent;
@@ -1323,10 +1637,16 @@
         border: none;
         margin: 0;
       }
-      .corner-mark,
-      .quad-sheet .corner-mark {
+      .grid-frame .corner-mark,
+      .q-grid-frame .corner-mark {
         background: #000 !important;
         border: 1px solid #000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .grid-frame .qr-mark,
+      .q-grid-frame .qr-mark {
+        background: #fff !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -1335,7 +1655,7 @@
 </head>
 <body>
   <div class="toolbar">
-    <span><strong>${escapeHtml(lastGeneratedCfg.school)}</strong> • ${escapeHtml(lastGeneratedCfg.subject)} • ${escapeHtml(lastGeneratedCfg.testType)}</span>
+    <span><strong>${escapeHtml(lastGeneratedCfg.school)}</strong> • ${escapeHtml(lastGeneratedCfg.subject)} • ${escapeHtml(lastGeneratedCfg.testType)} (${escapeHtml(lastGeneratedCfg.keyId)})</span>
     <button onclick="window.print()">Print Long Bond (8.5 × 13 in, 100%)</button>
   </div>
   ${fourUpHtml}
@@ -1353,7 +1673,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  /* ==================== AUTO 4-CORNER CAMERA SCANNER ==================== */
+  /* ==================== AUTO CAMERA SCANNER (3 CORNERS + QR KEY) ==================== */
   function setCornerBoxesLocked(locked) {
     ["boxTL", "boxTR", "boxBL", "boxBR"].forEach(id => {
       const el = document.getElementById(id);
@@ -1381,10 +1701,11 @@
 
       autoScanDone = false;
       alignedStreak = 0;
+      lastDecodedQrRaw = "";
       document.getElementById("rearmAutoBtn").disabled = false;
       document.getElementById("stopCamBtn").disabled = false;
-      document.getElementById("autoBadge").innerText = "Align 4 black corner squares inside the 4 boxes...";
-      document.getElementById("scanStatus").innerText = "Auto-scanner active: fit the 4 black corner squares into the 4 corner boxes.";
+      document.getElementById("autoBadge").innerText = "Align items grid (3 black corners + top-right QR)...";
+      document.getElementById("scanStatus").innerText = "Auto-scanner active: align the 3 black corners and top-right QR code of the items grid.";
 
       watchTimer = setInterval(checkCornersAndAutoScan, 180);
     } catch (err) {
@@ -1395,8 +1716,9 @@
   function rearmAutoScan() {
     autoScanDone = false;
     alignedStreak = 0;
+    lastDecodedQrRaw = "";
     setCornerBoxesLocked(false);
-    document.getElementById("autoBadge").innerText = "Align 4 black corner squares inside the 4 boxes...";
+    document.getElementById("autoBadge").innerText = "Align items grid (3 black corners + top-right QR)...";
   }
 
   function stopCamera() {
@@ -1409,11 +1731,17 @@
     document.getElementById("autoBadge").innerText = "Camera stopped";
   }
 
-  function areFourCornersAligned() {
-    const video = document.getElementById("cameraVideo");
-    if (!video.videoWidth || !video.videoHeight) return false;
+  function tryDecodeQrFromWorkCanvas(w, h) {
+    if (typeof jsQR !== "function") return null;
+    const frame = workCtx.getImageData(0, 0, w, h);
+    const code = jsQR(frame.data, w, h, { inversionAttempts: "attemptBoth" });
+    return code && code.data ? code.data : null;
+  }
 
-    const boxIds = ["boxTL", "boxTR", "boxBL", "boxBR"];
+  function areGridMarkersAligned() {
+    const video = document.getElementById("cameraVideo");
+    if (!video.videoWidth || !video.videoHeight) return { aligned: false, qrFound: false };
+
     const videoRect = video.getBoundingClientRect();
     const videoAspect = video.videoWidth / video.videoHeight;
     const boxAspect = videoRect.width / videoRect.height;
@@ -1432,13 +1760,18 @@
     }
     const scaleToRaw = video.videoWidth / renderW;
 
-    workCanvas.width = 480;
-    workCanvas.height = Math.round(480 * (video.videoHeight / video.videoWidth));
+    workCanvas.width = 640;
+    workCanvas.height = Math.round(640 * (video.videoHeight / video.videoWidth));
     workCtx.drawImage(video, 0, 0, workCanvas.width, workCanvas.height);
     const data = workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height).data;
     const w = workCanvas.width;
     const h = workCanvas.height;
     const rawToWork = w / video.videoWidth;
+
+    const qrData = tryDecodeQrFromWorkCanvas(w, h);
+    if (qrData) {
+      applyQrKeySelection(qrData);
+    }
 
     let totalLuma = 0;
     for (let i = 0; i < data.length; i += 16) {
@@ -1447,8 +1780,9 @@
     const avgLuma = totalLuma / (data.length / 16);
     const darkCutoff = Math.max(45, Math.min(130, avgLuma * 0.55));
 
-    let matchedCorners = 0;
-    boxIds.forEach(id => {
+    const solidIds = ["boxTL", "boxBL", "boxBR"];
+    let solidMatched = 0;
+    solidIds.forEach(id => {
       const cRect = document.getElementById(id).getBoundingClientRect();
       const rx = Math.max(0, (cRect.left - videoRect.left - offsetX) * scaleToRaw * rawToWork);
       const ry = Math.max(0, (cRect.top - videoRect.top - offsetY) * scaleToRaw * rawToWork);
@@ -1470,36 +1804,59 @@
         }
       }
       const ratio = totalCount ? darkCount / totalCount : 0;
-      if (ratio >= 0.18 && ratio <= 0.78) matchedCorners++;
+      if (ratio >= 0.16 && ratio <= 0.80) solidMatched++;
     });
 
-    return matchedCorners === 4;
+    const trRect = document.getElementById("boxTR").getBoundingClientRect();
+    const trX0 = Math.max(0, Math.floor((trRect.left - videoRect.left - offsetX) * scaleToRaw * rawToWork));
+    const trY0 = Math.max(0, Math.floor((trRect.top - videoRect.top - offsetY) * scaleToRaw * rawToWork));
+    const trX1 = Math.min(w - 1, Math.ceil(trX0 + Math.max(4, trRect.width * scaleToRaw * rawToWork)));
+    const trY1 = Math.min(h - 1, Math.ceil(trY0 + Math.max(4, trRect.height * scaleToRaw * rawToWork)));
+
+    let trDark = 0, trTotal = 0;
+    for (let y = trY0; y <= trY1; y++) {
+      for (let x = trX0; x <= trX1; x++) {
+        const idx = (y * w + x) * 4;
+        const luma = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (luma < darkCutoff) trDark++;
+        trTotal++;
+      }
+    }
+    const trRatio = trTotal ? trDark / trTotal : 0;
+    const trHasQrPattern = Boolean(qrData) || (trRatio >= 0.14 && trRatio <= 0.72);
+
+    return {
+      aligned: solidMatched === 3 && trHasQrPattern,
+      qrFound: Boolean(qrData)
+    };
   }
 
   function checkCornersAndAutoScan() {
     if (autoScanDone || !mediaStream) return;
-    const keyObj = getActiveKey();
     const badge = document.getElementById("autoBadge");
+    const status = areGridMarkersAligned();
+    const keyObj = getActiveKey();
 
-    if (!keyObj) {
-      badge.innerText = "Select Subject & Answer Key first";
-      return;
-    }
-
-    if (areFourCornersAligned()) {
+    if (status.aligned && keyObj) {
       alignedStreak++;
       setCornerBoxesLocked(true);
-      badge.innerText = `4 corners aligned (${alignedStreak}/3) — holding steady...`;
+      badge.innerText = `Grid aligned (${alignedStreak}/3) — holding steady...`;
 
       if (alignedStreak >= 3) {
         autoScanDone = true;
-        badge.innerText = "4 corners locked — scanning top to bottom...";
+        badge.innerText = "Grid locked — scanning items...";
         captureAlignedFrameAndScan();
       }
+    } else if (status.aligned && !keyObj) {
+      alignedStreak = 0;
+      setCornerBoxesLocked(true);
+      badge.innerText = "Grid aligned — select or scan QR for Subject & Key";
     } else {
       alignedStreak = 0;
       setCornerBoxesLocked(false);
-      badge.innerText = "Align all 4 black corner squares inside the 4 boxes";
+      badge.innerText = status.qrFound
+        ? "QR key detected — align 3 black corners & QR box"
+        : "Align items grid (3 black corners + top-right QR)";
     }
   }
 
@@ -1566,8 +1923,8 @@
       rowBaseline[y] = vals[Math.floor(vals.length * 0.8)] || 240;
     }
 
-    const startY = Math.round(h * 0.22);
-    const endY = Math.round(h * 0.95);
+    const startY = Math.round(h * 0.04);
+    const endY = Math.round(h * 0.96);
 
     const darkMask = new Uint8Array(w * h);
     for (let y = startY; y < endY; y++) {
@@ -1710,12 +2067,139 @@
     });
 
     document.getElementById("scanStatus").innerText =
-      `Top-to-bottom scan complete: ${validCount} single-shaded items (green) and ${mistakeCount} multi-shaded mistakes (red) out of ${keyObj.numItems} items.`;
+      `Items scan complete: ${validCount} single-shaded items (green) and ${mistakeCount} multi-shaded mistakes (red) out of ${keyObj.numItems} items.`;
+  }
+
+  function computeLocalScore(keyObj, answers) {
+    const total = keyObj.numItems;
+    const keyArr = Array.isArray(keyObj.answers) ? keyObj.answers : [];
+    let score = 0;
+    for (let i = 0; i < total; i++) {
+      const expected = String(keyArr[i] || "").trim().toUpperCase();
+      const given = String(answers[i] || "").trim().toUpperCase();
+      if (expected && given && expected === given) score++;
+    }
+    return { score, total };
+  }
+
+  function renderSavedScores() {
+    const box = document.getElementById("savedScoresBox");
+    const countEl = document.getElementById("savedScoresCount");
+    if (countEl) countEl.innerText = savedScores.length;
+    if (!savedScores.length) {
+      box.innerHTML = "No scores recorded yet.";
+      return;
+    }
+    const rows = savedScores.slice(0, 30).map(r => {
+      const badge = r.synced
+        ? `<span class="badge-synced">Synced</span>`
+        : `<span class="badge-pending">Offline / Pending</span>`;
+      return `
+        <tr>
+          <td>${escapeHtml(r.studentName)}</td>
+          <td>${escapeHtml(r.section)}</td>
+          <td>${escapeHtml(r.subject)} — ${escapeHtml(r.testType)}</td>
+          <td><strong>${r.score} / ${r.total}</strong></td>
+          <td>${badge}</td>
+        </tr>`;
+    }).join("");
+
+    box.innerHTML = `
+      <table class="score-table">
+        <thead>
+          <tr><th>Student</th><th>Section</th><th>Subject & Test</th><th>Score</th><th>Sync</th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }
+
+  function exportScoresCsv() {
+    if (!savedScores.length) return alert("No saved scores to export.");
+    const header = ["Timestamp", "Student Name", "Section", "Key ID", "Subject", "Test Type", "Score", "Total", "Synced"];
+    const lines = [header.join(",")];
+    savedScores.forEach(r => {
+      const cols = [
+        r.timestamp || "",
+        r.studentName || "",
+        r.section || "",
+        r.keyId || "",
+        r.subject || "",
+        r.testType || "",
+        r.score ?? "",
+        r.total ?? "",
+        r.synced ? "Yes" : "No"
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`);
+      lines.push(cols.join(","));
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "zipgrade-scores.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function syncAllPending(silent = false) {
+    if (!navigator.onLine) {
+      if (!silent) showAlert("resultAlert", "You are currently offline. Saved items stay safely on this device and will sync once online.", false, "alert-warn");
+      return;
+    }
+
+    const remainingKeys = [];
+    for (const kp of pendingKeys) {
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(kp)
+        });
+        const out = await res.json();
+        if (!out.success) remainingKeys.push(kp);
+      } catch (e) {
+        remainingKeys.push(kp);
+      }
+    }
+    pendingKeys = remainingKeys;
+
+    const remainingGrades = [];
+    for (const gp of pendingGrades) {
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(gp.payload)
+        });
+        const out = await res.json();
+        if (out.success) {
+          const rec = savedScores.find(s => s.localId === gp.localId);
+          if (rec) rec.synced = true;
+        } else {
+          remainingGrades.push(gp);
+        }
+      } catch (e) {
+        remainingGrades.push(gp);
+      }
+    }
+    pendingGrades = remainingGrades;
+    saveLocalStore();
+    renderSavedScores();
+
+    if (!silent) {
+      const left = pendingKeys.length + pendingGrades.length;
+      if (left === 0) {
+        showAlert("resultAlert", "All offline answer keys and scores are now synced to Google Sheets!", true);
+      } else {
+        showAlert("resultAlert", `${left} item(s) still pending sync. Will retry when connection is stable.`, false, "alert-warn");
+      }
+    }
   }
 
   async function submitGrade() {
     const keyObj = getActiveKey();
-    if (!keyObj) return alert("Select a Subject and Answer Key first.");
+    if (!keyObj) return alert("Select or create a Subject and Answer Key first.");
 
     const section = document.getElementById("sectionInput").value.trim();
     const studentName = document.getElementById("studentNameInput").value.trim();
@@ -1724,7 +2208,7 @@
     if (mistakeItems.size > 0) {
       const listStr = Array.from(mistakeItems).sort((a, b) => a - b).join(", ");
       const proceed = confirm(
-        `Items with 2+ shaded bubbles are marked as mistakes (0 pts): ${listStr}.\n\nSave score to Google Sheets?`
+        `Items with 2+ shaded bubbles are marked as mistakes (0 pts): ${listStr}.\n\nSave score?`
       );
       if (!proceed) return;
     }
@@ -1734,45 +2218,97 @@
       answers.push(mistakeItems.has(q) ? "" : (studentAnswers[q] || ""));
     }
 
+    const { score, total } = computeLocalScore(keyObj, answers);
+    const localId = `sc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const sheetName = `${keyObj.subject} - ${section} - ${keyObj.testType}`;
+
+    const scoreRecord = {
+      localId,
+      timestamp: new Date().toISOString(),
+      studentName,
+      section,
+      keyId: keyObj.keyId,
+      subject: keyObj.subject,
+      testType: keyObj.testType,
+      score,
+      total,
+      synced: false
+    };
+
+    const payload = {
+      action: "gradeStudent",
+      keyId: keyObj.keyId,
+      subject: keyObj.subject,
+      testType: keyObj.testType,
+      section,
+      studentName,
+      answers
+    };
+
+    savedScores.unshift(scoreRecord);
+    if (!navigator.onLine) {
+      pendingGrades.push({ localId, payload });
+      saveLocalStore();
+      renderSavedScores();
+      showAlert(
+        "resultAlert",
+        `Checked offline! ${studentName} (${section}) scored ${score} / ${total}. Saved locally and queued for Google Sheets sync.`,
+        true,
+        "alert-warn"
+      );
+      document.getElementById("studentNameInput").value = "";
+      clearAllAnswers();
+      return;
+    }
+
     const btn = document.getElementById("saveGradeBtn");
     btn.disabled = true;
-    btn.innerText = "Saving Score...";
+    btn.innerText = "Saving & Syncing...";
 
     try {
       const res = await fetch(APPS_SCRIPT_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "gradeStudent",
-          subject: keyObj.subject,
-          testType: keyObj.testType,
-          section,
-          studentName,
-          answers
-        })
+        body: JSON.stringify(payload)
       });
       const result = await res.json();
-      if (!result.success) throw new Error(result.error || "Failed to save score.");
+      if (!result.success) throw new Error(result.error || "Failed to sync score.");
+
+      scoreRecord.synced = true;
+      scoreRecord.score = typeof result.score === "number" ? result.score : score;
+      scoreRecord.total = typeof result.total === "number" ? result.total : total;
+      saveLocalStore();
+      renderSavedScores();
 
       showAlert(
         "resultAlert",
-        `Saved! ${studentName} (${section}) scored ${result.score} / ${result.total} in "${result.sheetName}".`,
+        `Saved & synced! ${studentName} (${section}) scored ${scoreRecord.score} / ${scoreRecord.total} in "${result.sheetName || sheetName}".`,
         true
       );
       document.getElementById("studentNameInput").value = "";
       clearAllAnswers();
     } catch (err) {
-      showAlert("resultAlert", "Error saving score: " + err.message, false);
+      pendingGrades.push({ localId, payload });
+      saveLocalStore();
+      renderSavedScores();
+      showAlert(
+        "resultAlert",
+        `Checked & saved on device (${studentName}: ${score} / ${total}), queued to sync to Google Sheets later.`,
+        true,
+        "alert-warn"
+      );
+      document.getElementById("studentNameInput").value = "";
+      clearAllAnswers();
     } finally {
       btn.disabled = false;
-      btn.innerText = "Check & Save Score to Google Sheets";
+      btn.innerText = "Check & Save Score";
     }
   }
 
-  function showAlert(elId, msg, ok) {
+  function showAlert(elId, msg, ok, customClass = "") {
     const el = document.getElementById(elId);
     el.innerText = msg;
-    el.className = "alert " + (ok ? "alert-ok" : "alert-err");
+    el.className = "alert " + (customClass || (ok ? "alert-ok" : "alert-err"));
     el.classList.remove("hidden");
   }
 
@@ -1782,8 +2318,14 @@
     });
   }
 
+  window.addEventListener("online", () => {
+    updateNetworkIndicator();
+    syncAllPending(true);
+  });
+  window.addEventListener("offline", updateNetworkIndicator);
   window.addEventListener("beforeunload", stopCamera);
   window.addEventListener("DOMContentLoaded", () => {
+    updateNetworkIndicator();
     loadInitialData();
     renderAnswerKeyBuilder();
   });
