@@ -779,7 +779,7 @@
       <div class="row" style="margin-top: 10px; align-items: center;">
         <div class="col">
           <h4 style="margin:0;">Answer Key Selections</h4>
-          <div class="hint" style="margin-top:2px;">Tap A–E or type 1=A, 2=B, 3=C, 4=D, 5=E for each item.</div>
+          <div class="hint" style="margin-top:2px;">Type 1=A, 2=B, 3=C, 4=D, 5=E and press <strong>Enter</strong> / <strong>Down</strong> / <strong>Right</strong> for next item; press <strong>Up</strong> / <strong>Left</strong> to go back and auto-clear the previous item.</div>
         </div>
         <div class="col" style="text-align:right;">
           <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearKeyBuilder()">Clear Key Selections</button>
@@ -1306,6 +1306,36 @@
   }
 
   /* ==================== COMBINED ANSWER KEY + SHEET BUILDER ==================== */
+  function focusKeyItem(targetQ, clearTarget = false) {
+    const total = parseInt(document.getElementById("akItemCountSelect").value, 10) || 60;
+    if (targetQ < 1 || targetQ > total) return;
+    if (clearTarget) {
+      setKeyAnswer(targetQ, "");
+    }
+    const inp = document.getElementById(`ak_n_q${targetQ}`);
+    if (inp) {
+      inp.focus();
+      inp.select();
+      inp.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }
+
+  function onKeyInputKeyDown(q, event) {
+    if (event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const val = event.currentTarget.value.trim().toUpperCase();
+      if (NUM_TO_LETTER[val]) {
+        setKeyAnswer(q, NUM_TO_LETTER[val]);
+      } else if (CHOICES.includes(val)) {
+        setKeyAnswer(q, val);
+      }
+      focusKeyItem(q + 1, false);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      focusKeyItem(q - 1, true);
+    }
+  }
+
   function renderAnswerKeyBuilder() {
     const total = parseInt(document.getElementById("akItemCountSelect").value, 10) || 60;
     const list = document.getElementById("akBubbleList");
@@ -1323,7 +1353,17 @@
             <span class="q-label">${q}.</span>
             ${bubbles}
           </div>
-          <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="ak_n_q${q}" placeholder="1-5" oninput="onKeyNumInput(${q}, this)">
+          <input
+            type="text"
+            inputmode="numeric"
+            maxlength="1"
+            class="num-input"
+            id="ak_n_q${q}"
+            placeholder="1-5"
+            onfocus="this.select()"
+            onkeydown="onKeyInputKeyDown(${q}, event)"
+            oninput="onKeyNumInput(${q}, this)"
+          >
         </div>`;
       if (q <= total && preserved[q]) setKeyAnswer(q, preserved[q]);
     }
@@ -1337,7 +1377,7 @@
     const inp = document.getElementById(`ak_n_q${q}`);
     if (letter) {
       newKeyAnswers[q] = letter;
-      if (inp) inp.value = LETTER_TO_NUM[letter] || "";
+      if (inp) inp.value = LETTER_TO_NUM[letter] || letter;
     } else {
       delete newKeyAnswers[q];
       if (inp) inp.value = "";
@@ -1349,9 +1389,14 @@
   }
 
   function onKeyNumInput(q, inp) {
-    const val = inp.value.trim();
-    if (NUM_TO_LETTER[val]) setKeyAnswer(q, NUM_TO_LETTER[val]);
-    else setKeyAnswer(q, "");
+    const val = inp.value.trim().toUpperCase();
+    if (NUM_TO_LETTER[val]) {
+      setKeyAnswer(q, NUM_TO_LETTER[val]);
+    } else if (CHOICES.includes(val)) {
+      setKeyAnswer(q, val);
+    } else {
+      setKeyAnswer(q, "");
+    }
   }
 
   function clearKeyBuilder() {
