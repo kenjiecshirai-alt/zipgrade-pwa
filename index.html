@@ -1314,15 +1314,24 @@
     }
     const inp = document.getElementById(`ak_n_q${targetQ}`);
     if (inp) {
-      inp.focus();
+      inp.focus({ preventScroll: true });
       inp.select();
-      inp.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      inp.scrollIntoView({ block: "nearest" });
     }
   }
 
   function onKeyInputKeyDown(q, event) {
-    if (event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowRight") {
+    const key = event.key;
+    const code = event.keyCode || event.which;
+
+    const isNext = key === "Enter" || key === "ArrowDown" || key === "ArrowRight" ||
+      code === 13 || code === 40 || code === 39;
+    const isPrev = key === "ArrowUp" || key === "ArrowLeft" ||
+      code === 38 || code === 37;
+
+    if (isNext) {
       event.preventDefault();
+      event.stopPropagation();
       const val = event.currentTarget.value.trim().toUpperCase();
       if (NUM_TO_LETTER[val]) {
         setKeyAnswer(q, NUM_TO_LETTER[val]);
@@ -1330,8 +1339,9 @@
         setKeyAnswer(q, val);
       }
       focusKeyItem(q + 1, false);
-    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+    } else if (isPrev) {
       event.preventDefault();
+      event.stopPropagation();
       focusKeyItem(q - 1, true);
     }
   }
@@ -1347,24 +1357,30 @@
       const bubbles = CHOICES.map(ch =>
         `<span class="bubble" id="ak_b_q${q}_${ch}" onclick="toggleKeyBubble(${q}, '${ch}')">${ch}</span>`
       ).join("");
-      list.innerHTML += `
-        <div class="item-row">
-          <div class="item-left">
-            <span class="q-label">${q}.</span>
-            ${bubbles}
-          </div>
-          <input
-            type="text"
-            inputmode="numeric"
-            maxlength="1"
-            class="num-input"
-            id="ak_n_q${q}"
-            placeholder="1-5"
-            onfocus="this.select()"
-            onkeydown="onKeyInputKeyDown(${q}, event)"
-            oninput="onKeyNumInput(${q}, this)"
-          >
-        </div>`;
+
+      const row = document.createElement("div");
+      row.className = "item-row";
+      row.innerHTML = `
+        <div class="item-left">
+          <span class="q-label">${q}.</span>
+          ${bubbles}
+        </div>
+        <input
+          type="text"
+          inputmode="numeric"
+          enterkeyhint="next"
+          maxlength="1"
+          class="num-input"
+          id="ak_n_q${q}"
+          placeholder="1-5"
+          onfocus="this.select()"
+          oninput="onKeyNumInput(${q}, this)"
+        >`;
+
+      const inp = row.querySelector(`#ak_n_q${q}`);
+      inp.addEventListener("keydown", (ev) => onKeyInputKeyDown(q, ev));
+      list.appendChild(row);
+
       if (q <= total && preserved[q]) setKeyAnswer(q, preserved[q]);
     }
   }
@@ -2106,7 +2122,7 @@
         ctx.strokeStyle = "#16a34a";
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(mark.x, mark.y, mark.r + 3, 0, Math.PI * 2);
+        ctx.arc(mark.x, mark.y, m.r + 3, 0, Math.PI * 2);
         ctx.stroke();
       }
     });
