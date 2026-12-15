@@ -75,7 +75,7 @@
       color: var(--text);
     }
 
-    .wrap { max-width: 820px; margin: 0 auto; padding: 14px; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 14px; }
     .card {
       background: var(--card);
       border-radius: 12px;
@@ -112,6 +112,33 @@
     button.secondary { background: #475569; }
     button.success { background: var(--success); }
     button.warn { background: var(--warn); }
+
+    .print-options-panel {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .print-options-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .print-spec-pill {
+      font-size: 11px;
+      font-weight: 700;
+      background: #e0e7ff;
+      color: #1e40af;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
 
     .saved-keys-box {
       border: 1px solid var(--border);
@@ -337,151 +364,42 @@
       border-radius: 8px;
       margin-top: 10px;
     }
-    .print-sheet {
+
+    /* Multi-Page / N-Up Container (Long, Short, A4 x 4-Up, 2-Up, 1-Up) */
+    .nup-sheet {
       position: relative;
-      width: 190mm;
-      min-height: 274mm;
       margin: 0 auto;
-      padding: 10mm 12mm 12mm;
+      padding: 4mm;
       background: #fff;
       color: #000;
       border: 1px solid #94a3b8;
+      display: grid;
+      gap: 4mm;
       font-family: Arial, Helvetica, sans-serif;
-    }
-    .ps-header {
-      text-align: center;
-      border-bottom: 1.5px solid #000;
-      padding-bottom: 6px;
-      margin-bottom: 9px;
-    }
-    .ps-school {
-      font-size: 13.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      line-height: 1.25;
-    }
-    .ps-subject {
-      font-size: 11px;
-      font-weight: 700;
-      margin-top: 3px;
-      line-height: 1.25;
-    }
-    .ps-test-type {
-      font-size: 10.5px;
-      margin-top: 2px;
-      line-height: 1.25;
-    }
-
-    .ps-student-grid {
-      display: grid;
-      grid-template-columns: 1.85fr 1fr;
-      gap: 10px;
-      margin-bottom: 9px;
-    }
-    .ps-write-box {
-      border: 1px solid #000;
-      border-radius: 3px;
-      padding: 5px 8px 10px;
-      min-height: 13mm;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .ps-write-label {
-      font-size: 9.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-    .ps-write-line {
-      border-bottom: 1px solid #000;
-      height: 6.5mm;
-      width: 100%;
-    }
-
-    .ps-note {
-      font-size: 9.8px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      padding: 5px 8px;
-      margin-bottom: 10px;
-    }
-
-    .grid-frame {
-      position: relative;
-      border: 1px dashed #94a3b8;
-      border-radius: 4px;
-      padding: 15mm 14mm 14mm;
-      margin-top: 4px;
-    }
-    .grid-frame .corner-mark {
-      position: absolute;
-      width: 9.5mm;
-      height: 9.5mm;
-      background: #000 !important;
-      border: 1px solid #000 !important;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .grid-frame .qr-mark {
-      position: absolute;
-      top: 1.5mm;
-      right: 1.5mm;
-      width: 12.5mm;
-      height: 12.5mm;
-      padding: 0.6mm;
-      background: #fff !important;
-      border: 0.8px solid #000 !important;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .grid-frame .qr-mark svg,
-    .grid-frame .qr-mark table,
-    .grid-frame .qr-mark img {
-      width: 100% !important;
-      height: 100% !important;
-      display: block;
-    }
-    .grid-frame .cm-tl { top: 2mm; left: 2mm; }
-    .grid-frame .cm-bl { bottom: 2mm; left: 2mm; }
-    .grid-frame .cm-br { bottom: 2mm; right: 2mm; }
+    /* Paper sizes */
+    .nup-sheet.paper-long { width: 215.9mm; height: 330.2mm; }
+    .nup-sheet.paper-short { width: 215.9mm; height: 279.4mm; }
+    .nup-sheet.paper-a4 { width: 210mm; height: 297mm; }
 
-    .ps-cols { display: grid; gap: 8mm; }
-    .ps-col { display: flex; flex-direction: column; gap: 3.5mm; }
-    .ps-row { display: flex; align-items: center; gap: 5.5px; height: 6.4mm; }
-    .ps-qnum { width: 20px; text-align: right; font-size: 10px; font-weight: 700; margin-right: 2px; }
-    .ps-bubble {
-      width: 6.2mm;
-      height: 6.2mm;
-      border: 1.5px solid #000;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 9.2px;
-      font-weight: 700;
-    }
-
-    .long-bond-sheet {
-      position: relative;
-      width: 215.9mm;
-      height: 330.2mm;
-      margin: 0 auto;
-      padding: 4.5mm;
-      background: #fff;
-      color: #000;
-      border: 1px solid #94a3b8;
-      display: grid;
+    /* Layout arrangements */
+    .nup-sheet.layout-4up {
       grid-template-columns: 1fr 1fr;
       grid-template-rows: 1fr 1fr;
-      gap: 4.5mm;
-      font-family: Arial, Helvetica, sans-serif;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
     }
+    .nup-sheet.layout-2up {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr;
+    }
+    .nup-sheet.layout-1up {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+      padding: 7mm;
+    }
+
+    /* Cut lines */
     .cut-line-h {
       position: absolute;
       left: 0;
@@ -502,8 +420,8 @@
     }
     .cut-badge {
       position: absolute;
-      top: calc(50% - 8px);
-      left: 6px;
+      top: 6px;
+      left: calc(50% + 4px);
       background: #fef2f2;
       color: #b91c1c;
       border: 1px solid #fca5a5;
@@ -513,10 +431,16 @@
       border-radius: 3px;
       z-index: 6;
     }
+    .nup-sheet.layout-4up .cut-badge {
+      top: calc(50% - 8px);
+      left: 6px;
+    }
+
+    /* Individual Answer Sheet Slot */
     .quad-sheet {
       position: relative;
       border: 1px solid #cbd5e1;
-      padding: 3.5mm 3.5mm 3.5mm;
+      padding: 3.5mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -551,6 +475,15 @@
     }
     .q-write-label { font-size: 6.2px; font-weight: 700; text-transform: uppercase; line-height: 1; }
     .q-write-line { border-bottom: 0.8px solid #000; height: 4.3mm; width: 100%; }
+
+    .q-note {
+      display: none;
+      font-size: 9px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      padding: 4px 8px;
+      margin: 0 1mm 6px;
+    }
 
     .q-grid-frame {
       position: relative;
@@ -612,6 +545,72 @@
       font-weight: 700;
     }
 
+    /* Compact vertical scale when 4-Up is placed on Short Bond (279.4mm) or A4 (297mm) */
+    .nup-sheet.layout-4up.paper-short .q-header,
+    .nup-sheet.layout-4up.paper-a4 .q-header {
+      padding-bottom: 1.5px;
+      margin-bottom: 1.5px;
+    }
+    .nup-sheet.layout-4up.paper-short .q-school,
+    .nup-sheet.layout-4up.paper-a4 .q-school { font-size: 7px; }
+    .nup-sheet.layout-4up.paper-short .q-subject,
+    .nup-sheet.layout-4up.paper-a4 .q-subject { font-size: 6.4px; }
+    .nup-sheet.layout-4up.paper-short .q-test-type,
+    .nup-sheet.layout-4up.paper-a4 .q-test-type { font-size: 6px; }
+    .nup-sheet.layout-4up.paper-short .q-write-box,
+    .nup-sheet.layout-4up.paper-a4 .q-write-box { min-height: 6.4mm; padding: 1.5px 3px; }
+    .nup-sheet.layout-4up.paper-short .q-write-line,
+    .nup-sheet.layout-4up.paper-a4 .q-write-line { height: 3.2mm; }
+    .nup-sheet.layout-4up.paper-short .q-grid-frame { padding: 6.5mm 6.5mm 5.8mm; }
+    .nup-sheet.layout-4up.paper-a4 .q-grid-frame { padding: 7.2mm 7mm 6.5mm; }
+    .nup-sheet.layout-4up.paper-short .q-grid-frame .corner-mark,
+    .nup-sheet.layout-4up.paper-a4 .q-grid-frame .corner-mark { width: 4.5mm; height: 4.5mm; }
+    .nup-sheet.layout-4up.paper-short .q-grid-frame .qr-mark,
+    .nup-sheet.layout-4up.paper-a4 .q-grid-frame .qr-mark { width: 6.2mm; height: 6.2mm; }
+    .nup-sheet.layout-4up.paper-short .q-col { gap: 0.45mm; }
+    .nup-sheet.layout-4up.paper-a4 .q-col { gap: 0.7mm; }
+    .nup-sheet.layout-4up.paper-short .q-item-row { height: 3.25mm; gap: 1.6px; }
+    .nup-sheet.layout-4up.paper-a4 .q-item-row { height: 3.55mm; gap: 1.8px; }
+    .nup-sheet.layout-4up.paper-short .q-bubble { width: 3.15mm; height: 3.15mm; font-size: 5px; }
+    .nup-sheet.layout-4up.paper-a4 .q-bubble { width: 3.45mm; height: 3.45mm; font-size: 5.3px; }
+
+    /* Larger scale for 2-Up (Side-by-Side) */
+    .nup-sheet.layout-2up .quad-sheet { padding: 5mm 4.5mm; }
+    .nup-sheet.layout-2up .q-school { font-size: 9.5px; }
+    .nup-sheet.layout-2up .q-subject { font-size: 8.5px; }
+    .nup-sheet.layout-2up .q-test-type { font-size: 8px; }
+    .nup-sheet.layout-2up .q-write-box { min-height: 11mm; }
+    .nup-sheet.layout-2up .q-write-line { height: 5.5mm; }
+    .nup-sheet.layout-2up .q-grid-frame { padding: 11mm 9mm 10mm; }
+    .nup-sheet.layout-2up .q-grid-frame .corner-mark { width: 7mm; height: 7mm; }
+    .nup-sheet.layout-2up .q-grid-frame .qr-mark { width: 9.5mm; height: 9.5mm; }
+    .nup-sheet.layout-2up .q-col { gap: 2.2mm; }
+    .nup-sheet.layout-2up .q-item-row { height: 5.4mm; gap: 2.6px; }
+    .nup-sheet.layout-2up .q-num { width: 14px; font-size: 7.8px; }
+    .nup-sheet.layout-2up .q-bubble { width: 4.6mm; height: 4.6mm; font-size: 7px; }
+
+    /* Full-Page scale for 1-Up */
+    .nup-sheet.layout-1up .quad-sheet { padding: 8mm 10mm; }
+    .nup-sheet.layout-1up .q-school { font-size: 13.5px; }
+    .nup-sheet.layout-1up .q-subject { font-size: 11.5px; margin-top: 3px; }
+    .nup-sheet.layout-1up .q-test-type { font-size: 10.5px; margin-top: 2px; }
+    .nup-sheet.layout-1up .q-student-grid { gap: 10px; margin-bottom: 8px; }
+    .nup-sheet.layout-1up .q-write-box { min-height: 13mm; padding: 5px 8px 8px; }
+    .nup-sheet.layout-1up .q-write-label { font-size: 9px; }
+    .nup-sheet.layout-1up .q-write-line { height: 6.5mm; }
+    .nup-sheet.layout-1up .q-note { display: block; }
+    .nup-sheet.layout-1up .q-grid-frame { padding: 15mm 14mm 14mm; }
+    .nup-sheet.layout-1up .q-grid-frame .corner-mark { width: 9.5mm; height: 9.5mm; top: 2mm; left: 2mm; }
+    .nup-sheet.layout-1up .q-grid-frame .cm-bl { top: auto; bottom: 2mm; left: 2mm; }
+    .nup-sheet.layout-1up .q-grid-frame .cm-br { top: auto; left: auto; bottom: 2mm; right: 2mm; }
+    .nup-sheet.layout-1up .q-grid-frame .qr-mark { width: 12.5mm; height: 12.5mm; top: 1.5mm; right: 1.5mm; }
+    .nup-sheet.layout-1up .q-cols { gap: 8mm; }
+    .nup-sheet.layout-1up .q-col { gap: 3.1mm; }
+    .nup-sheet.layout-1up .q-item-row { height: 6.2mm; gap: 5px; }
+    .nup-sheet.layout-1up .q-num { width: 20px; font-size: 10px; }
+    .nup-sheet.layout-1up .q-bubble { width: 6mm; height: 6mm; font-size: 9px; border-width: 1.4px; }
+  </style>
+  <style id="dynamicPrintMediaStyle">
     @media print {
       @page { size: 8.5in 13in; margin: 6mm; }
       body {
@@ -620,12 +619,12 @@
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      .topbar, .no-print, #tabScan, #tabBuilder, #singleSheetCard { display: none !important; }
-      #tabBuilder, #sheetGeneratedOutput, #fourUpCard { display: block !important; }
+      .topbar, .no-print, #tabScan, #builderFormCard, #savedKeysCard { display: none !important; }
+      #tabBuilder, #sheetGeneratedOutput, #printPreviewCard { display: block !important; }
       .wrap { max-width: none; padding: 0; margin: 0; }
       .card { box-shadow: none; padding: 0; margin: 0; border: none; }
       .sheet-preview-wrap { background: #fff; padding: 0; margin: 0; overflow: visible; }
-      .long-bond-sheet {
+      .nup-sheet {
         width: 203.9mm;
         height: 318.2mm;
         padding: 3.5mm;
@@ -635,14 +634,12 @@
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      .grid-frame .corner-mark,
       .q-grid-frame .corner-mark {
         background: #000 !important;
         border: 1px solid #000 !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      .grid-frame .qr-mark,
       .q-grid-frame .qr-mark {
         background: #fff !important;
         -webkit-print-color-adjust: exact;
@@ -657,7 +654,7 @@
   <div class="topbar-row">
     <div>
       <div class="topbar-title">DRANHS ZipGrade Suite</div>
-      <div class="topbar-sub">Unified Key + 4-Up Sheet Builder • Offline Scanner & Grader</div>
+      <div class="topbar-sub">Unified Key + Printable Sheet Builder (Long • Short • A4) • Offline Scanner</div>
     </div>
     <span class="net-pill" id="netStatusPill">Online</span>
   </div>
@@ -759,20 +756,20 @@
 
   <!-- ==================== TAB 2: COMBINED KEY + SHEET BUILDER ==================== -->
   <div id="tabBuilder" class="hidden">
-    <div class="card no-print">
+    <div class="card no-print" id="savedKeysCard">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <h3 style="margin:0;">Already Made Answer Keys (<span id="savedKeysCount">0</span>)</h3>
         <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="loadInitialData()">Refresh Keys</button>
       </div>
-      <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its 4-Up Long Bond answer sheet again.</div>
+      <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its printable sheet with your chosen Print Options below.</div>
       <div id="savedKeysList" class="saved-keys-box">
         <div class="hint" style="margin:0;">No answer keys saved yet.</div>
       </div>
     </div>
 
-    <div class="card no-print">
+    <div class="card no-print" id="builderFormCard">
       <h3>Create Answer Key & Generate Answer Sheet Together</h3>
-      <div class="hint">Saving once creates a linked <strong>Key ID</strong>, saves the answer key locally and to Google Sheets, embeds the key into the items-grid QR code, and renders the 4-Up Long Bond sheet.</div>
+      <div class="hint">Saving once creates a linked <strong>Key ID</strong>, saves the answer key locally and to Google Sheets, embeds the key into the items-grid QR code, and renders your chosen print layout.</div>
 
       <div class="row">
         <div class="col">
@@ -819,7 +816,38 @@
         <input type="text" id="sheetCustomTestInput" placeholder="e.g., Diagnostic Test, Performance Task 1, Long Quiz">
       </div>
 
-      <div class="row" style="margin-top: 10px; align-items: center;">
+      <!-- ==================== PRINT OPTIONS SECTION ==================== -->
+      <div class="print-options-panel">
+        <div class="print-options-title">
+          <span>Print Options (Paper Size & Sheet Set-Up)</span>
+          <span class="print-spec-pill" id="printSpecBadge">Long Bond (8.5 × 13 in) • 4-Up (4 Sheets/Page)</span>
+        </div>
+        <div class="row">
+          <div class="col">
+            <label style="margin-top:6px;">Paper Size</label>
+            <select id="printPaperSizeSelect" onchange="onPrintOptionsChange()">
+              <option value="long" selected>Long Bond (8.5 × 13 in / Folio)</option>
+              <option value="short">Short Bond (8.5 × 11 in / Letter)</option>
+              <option value="a4">A4 (210 × 297 mm)</option>
+            </select>
+          </div>
+          <div class="col">
+            <label style="margin-top:6px;">Sheet Set-Up (Sheets per Page)</label>
+            <select id="printLayoutSelect" onchange="onPrintOptionsChange()">
+              <option value="4up" selected>4-Up Set-Up (2 × 2 Grid — 4 Sheets)</option>
+              <option value="2up">2-Up Set-Up (Side-by-Side — 2 Sheets)</option>
+              <option value="1up">1-Up Set-Up (Full Page — 1 Sheet)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button type="button" id="printNowBtn" style="flex:1;" onclick="printGeneratedSheet()" disabled>Print Sheet Now</button>
+          <button type="button" class="secondary" id="downloadSheetBtn" style="flex:1;" onclick="downloadPrintableHtml()" disabled>Download Printable HTML</button>
+        </div>
+        <div class="hint">Changing Paper Size or Sheet Set-Up updates the sheet preview and print margins immediately.</div>
+      </div>
+
+      <div class="row" style="margin-top: 12px; align-items: center;">
         <div class="col">
           <h4 style="margin:0;">Answer Key Selections</h4>
           <div class="hint" style="margin-top:2px;">Type 1=A, 2=B, 3=C, 4=D, 5=E and press <strong>Enter</strong> / <strong>Down</strong> / <strong>Right</strong> for next item; press <strong>Up</strong> / <strong>Left</strong> to go back and auto-clear the previous item.</div>
@@ -831,59 +859,20 @@
       <div id="akBubbleList" class="bubble-list"></div>
 
       <div class="row" style="margin-top: 14px;">
-        <button type="button" class="success" id="saveKeyBtn" style="flex:2;" onclick="saveKeyAndGenerateSheet()">Save Key & Generate Answer Sheet</button>
-        <button type="button" id="downloadFourUpBtn" style="flex:1;" onclick="downloadFourUpHtml()" disabled>Download 4-Up HTML</button>
+        <button type="button" class="success" id="saveKeyBtn" style="flex:1;" onclick="saveKeyAndGenerateSheet()">Save Key & Generate Answer Sheet</button>
       </div>
       <div id="keySaveAlert" class="alert hidden"></div>
     </div>
 
     <div id="sheetGeneratedOutput" class="hidden">
-      <div class="card" id="singleSheetCard">
-        <h4>Single Answer Sheet Preview (<span id="generatedKeyIdBadge"></span>)</h4>
-        <div class="sheet-preview-wrap">
-          <div class="print-sheet" id="printableSheetBox">
-            <div class="ps-header">
-              <div class="ps-school" id="psSchoolName"></div>
-              <div class="ps-subject" id="psSubjectLine"></div>
-              <div class="ps-test-type" id="psTestTypeLine"></div>
-            </div>
-
-            <div class="ps-student-grid">
-              <div class="ps-write-box">
-                <div class="ps-write-label">Student Name</div>
-                <div class="ps-write-line"></div>
-              </div>
-              <div class="ps-write-box">
-                <div class="ps-write-label">Section</div>
-                <div class="ps-write-line"></div>
-              </div>
-            </div>
-
-            <div class="ps-note">
-              <strong>SHADING GUIDE:</strong> Shade the circle completely using dark pencil or black/blue pen. Shading <strong>two or more circles</strong> on the same item automatically marks that item as a <strong>mistake (0 pts)</strong>.
-            </div>
-
-            <div class="grid-frame">
-              <div class="corner-mark cm-tl"></div>
-              <div class="qr-mark" id="psQrBox"></div>
-              <div class="corner-mark cm-bl"></div>
-              <div class="corner-mark cm-br"></div>
-              <div class="ps-cols" id="psColsContainer"></div>
-            </div>
-          </div>
+      <div class="card" id="printPreviewCard">
+        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h4 style="margin:0;" id="previewCardTitle">Printable Answer Sheet Preview</h4>
+          <span class="key-id-chip" id="generatedKeyIdBadge"></span>
         </div>
-      </div>
-
-      <div class="card" id="fourUpCard">
-        <h4>Long Bond (8.5 × 13 in) — 4 Answer Sheets With System Cut Lines</h4>
-        <div class="hint no-print">Each sheet has 3 black corner marks + a top-right QR code around its items portion, with red dashed cut lines between sheets.</div>
+        <div class="hint no-print" id="previewCardHint">Each sheet has 3 black corner marks + a top-right QR code around its items portion.</div>
         <div class="sheet-preview-wrap">
-          <div class="long-bond-sheet" id="longBondFourUpBox">
-            <div class="cut-line-h"></div>
-            <div class="cut-line-v"></div>
-            <div class="cut-badge">CUT LINE</div>
-            <div id="fourUpQuadsContainer" style="display:contents;"></div>
-          </div>
+          <div class="nup-sheet paper-long layout-4up" id="printableSheetContainer"></div>
         </div>
       </div>
     </div>
@@ -899,6 +888,36 @@
     SCORES: "dranhs_zipgrade_scores_v2",
     PENDING_KEYS: "dranhs_zipgrade_pending_keys_v2",
     PENDING_GRADES: "dranhs_zipgrade_pending_grades_v2"
+  };
+
+  const PAPER_CONFIGS = {
+    long: {
+      label: "Long Bond (8.5 × 13 in)",
+      pageCssSize: "8.5in 13in",
+      printW: "203.9mm",
+      printH: "318.2mm",
+      slug: "long-bond"
+    },
+    short: {
+      label: "Short Bond (8.5 × 11 in)",
+      pageCssSize: "8.5in 11in",
+      printW: "203.9mm",
+      printH: "267.4mm",
+      slug: "short-bond"
+    },
+    a4: {
+      label: "A4 (210 × 297 mm)",
+      pageCssSize: "A4 portrait",
+      printW: "198mm",
+      printH: "285mm",
+      slug: "a4"
+    }
+  };
+
+  const LAYOUT_CONFIGS = {
+    "4up": { label: "4-Up (4 Sheets/Page)", count: 4, slug: "4up" },
+    "2up": { label: "2-Up (2 Sheets/Page)", count: 2, slug: "2up" },
+    "1up": { label: "1-Up (1 Full Sheet/Page)", count: 1, slug: "1up" }
   };
 
   const CHOICES = ["A", "B", "C", "D", "E"];
@@ -1054,6 +1073,72 @@
     saveLocalStore();
   }
 
+  function getSelectedPrintOptions() {
+    const paperKey = document.getElementById("printPaperSizeSelect").value || "long";
+    const layoutKey = document.getElementById("printLayoutSelect").value || "4up";
+    return {
+      paperKey,
+      layoutKey,
+      paper: PAPER_CONFIGS[paperKey] || PAPER_CONFIGS.long,
+      layout: LAYOUT_CONFIGS[layoutKey] || LAYOUT_CONFIGS["4up"]
+    };
+  }
+
+  function updateDynamicPrintMediaStyle(opts) {
+    const styleEl = document.getElementById("dynamicPrintMediaStyle");
+    if (!styleEl) return;
+    const pad = opts.layoutKey === "1up" ? "6mm" : "3.5mm";
+    styleEl.textContent = `
+      @media print {
+        @page { size: ${opts.paper.pageCssSize}; margin: 6mm; }
+        body {
+          background: #fff;
+          padding: 0;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .topbar, .no-print, #tabScan, #builderFormCard, #savedKeysCard { display: none !important; }
+        #tabBuilder, #sheetGeneratedOutput, #printPreviewCard { display: block !important; }
+        .wrap { max-width: none; padding: 0; margin: 0; }
+        .card { box-shadow: none; padding: 0; margin: 0; border: none; }
+        .sheet-preview-wrap { background: #fff; padding: 0; margin: 0; overflow: visible; }
+        .nup-sheet {
+          width: ${opts.paper.printW};
+          height: ${opts.paper.printH};
+          padding: ${pad};
+          gap: ${pad};
+          border: none;
+          margin: 0 auto;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .q-grid-frame .corner-mark {
+          background: #000 !important;
+          border: 1px solid #000 !important;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .q-grid-frame .qr-mark {
+          background: #fff !important;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
+    `;
+  }
+
+  function onPrintOptionsChange() {
+    const opts = getSelectedPrintOptions();
+    const badge = document.getElementById("printSpecBadge");
+    if (badge) {
+      badge.innerText = `${opts.paper.label} • ${opts.layout.label}`;
+    }
+    updateDynamicPrintMediaStyle(opts);
+    if (isSheetGenerated && lastGeneratedCfg) {
+      renderSheetPreviewFromConfig(lastGeneratedCfg);
+    }
+  }
+
   function renderSavedKeysList() {
     const listEl = document.getElementById("savedKeysList");
     const countEl = document.getElementById("savedKeysCount");
@@ -1125,10 +1210,11 @@
       count
     };
 
+    const opts = getSelectedPrintOptions();
     renderSheetPreviewFromConfig(cfg);
     showAlert(
       "keySaveAlert",
-      `Regenerated 4-Up answer sheet for [${resolvedKeyId}]: ${keyObj.subject} — ${keyObj.testType} (${count} items).`,
+      `Regenerated ${opts.layout.label} on ${opts.paper.label} for [${resolvedKeyId}]: ${keyObj.subject} — ${keyObj.testType} (${count} items).`,
       true
     );
     document.getElementById("sheetGeneratedOutput").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1638,20 +1724,7 @@
     return { keyId, school, subject, testType, count };
   }
 
-  function buildSingleSheetColumnsHtml(count, colSizes) {
-    let qNum = 1;
-    return colSizes.map(rowsInCol => {
-      let rowsHtml = "";
-      for (let r = 0; r < rowsInCol && qNum <= count; r++) {
-        const currentQ = qNum++;
-        rowsHtml += `<div class="ps-row"><span class="ps-qnum">${currentQ}.</span>` +
-          CHOICES.map(c => `<span class="ps-bubble">${c}</span>`).join("") + `</div>`;
-      }
-      return `<div class="ps-col">${rowsHtml}</div>`;
-    }).join("");
-  }
-
-  function buildQuadSheetHtml(cfg, quadIndex, colSizes, qrMarkup) {
+  function buildSheetSlotHtml(cfg, slotIndex, colSizes, qrMarkup) {
     let qNum = 1;
     const colsHtml = colSizes.map(rowsInCol => {
       let rowsHtml = "";
@@ -1664,7 +1737,7 @@
     }).join("");
 
     return `
-      <div class="quad-sheet" data-sheet-slot="${quadIndex + 1}">
+      <div class="quad-sheet" data-sheet-slot="${slotIndex + 1}">
         <div class="q-header">
           <div class="q-school">${escapeHtml(cfg.school)}</div>
           <div class="q-subject">${escapeHtml(cfg.subject)}</div>
@@ -1682,6 +1755,10 @@
           </div>
         </div>
 
+        <div class="q-note">
+          <strong>SHADING GUIDE:</strong> Shade the circle completely using dark pencil or black/blue pen. Shading <strong>two or more circles</strong> on the same item automatically marks that item as a <strong>mistake (0 pts)</strong>.
+        </div>
+
         <div class="q-grid-frame">
           <div class="corner-mark cm-tl"></div>
           <div class="qr-mark">${qrMarkup}</div>
@@ -1693,26 +1770,54 @@
   }
 
   function renderSheetPreviewFromConfig(cfg) {
+    const opts = getSelectedPrintOptions();
     const colSizes = getColumnSizes(cfg.count);
     const qrMarkup = renderQrMarkup(buildQrPayload(cfg));
 
+    const container = document.getElementById("printableSheetContainer");
+    container.className = `nup-sheet paper-${opts.paperKey} layout-${opts.layoutKey}`;
+
+    let cutLinesHtml = "";
+    if (opts.layoutKey === "4up") {
+      cutLinesHtml = `
+        <div class="cut-line-h"></div>
+        <div class="cut-line-v"></div>
+        <div class="cut-badge">CUT LINE</div>`;
+    } else if (opts.layoutKey === "2up") {
+      cutLinesHtml = `
+        <div class="cut-line-v"></div>
+        <div class="cut-badge">CUT LINE</div>`;
+    }
+
+    const slotsHtml = Array.from({ length: opts.layout.count }, (_, i) =>
+      buildSheetSlotHtml(cfg, i, colSizes, qrMarkup)
+    ).join("");
+
+    container.innerHTML = cutLinesHtml + slotsHtml;
+
     document.getElementById("generatedKeyIdBadge").innerText = cfg.keyId;
-    document.getElementById("psSchoolName").innerText = cfg.school;
-    document.getElementById("psSubjectLine").innerText = cfg.subject;
-    document.getElementById("psTestTypeLine").innerText = `${cfg.testType} • ${cfg.count} Items (${cfg.keyId})`;
-    document.getElementById("psQrBox").innerHTML = qrMarkup;
-
-    const singleColsEl = document.getElementById("psColsContainer");
-    singleColsEl.style.gridTemplateColumns = `repeat(${colSizes.length}, 1fr)`;
-    singleColsEl.innerHTML = buildSingleSheetColumnsHtml(cfg.count, colSizes);
-
-    const quadsContainer = document.getElementById("fourUpQuadsContainer");
-    quadsContainer.innerHTML = [0, 1, 2, 3].map(i => buildQuadSheetHtml(cfg, i, colSizes, qrMarkup)).join("");
+    document.getElementById("previewCardTitle").innerText =
+      `Printable Preview — ${opts.paper.label} • ${opts.layout.label}`;
+    document.getElementById("previewCardHint").innerText = opts.layout.count > 1
+      ? `Each of the ${opts.layout.count} sheets has 3 black corner marks + top-right QR code around its items portion, with red dashed cut lines between sheets.`
+      : `Full-page sheet with 3 black corner marks + top-right QR code around its items portion.`;
 
     isSheetGenerated = true;
     lastGeneratedCfg = cfg;
-    document.getElementById("downloadFourUpBtn").disabled = false;
+    document.getElementById("printNowBtn").disabled = false;
+    document.getElementById("downloadSheetBtn").disabled = false;
     document.getElementById("sheetGeneratedOutput").classList.remove("hidden");
+  }
+
+  function printGeneratedSheet() {
+    if (!isSheetGenerated || !lastGeneratedCfg) {
+      const cfg = getValidatedBuilderConfig();
+      if (cfg.error) return showAlert("keySaveAlert", cfg.error, false);
+      renderSheetPreviewFromConfig(cfg);
+    }
+    const opts = getSelectedPrintOptions();
+    updateDynamicPrintMediaStyle(opts);
+    window.print();
   }
 
   async function saveKeyAndGenerateSheet() {
@@ -1754,6 +1859,7 @@
       onKeyChange();
     }
 
+    const opts = getSelectedPrintOptions();
     renderSheetPreviewFromConfig(cfg);
 
     if (!navigator.onLine) {
@@ -1762,7 +1868,7 @@
       saveLocalStore();
       showAlert(
         "keySaveAlert",
-        `Saved offline [${cfg.keyId}] & generated sheet for ${cfg.subject} — ${cfg.testType} (${cfg.count} items). Will sync when online.`,
+        `Saved offline [${cfg.keyId}] & generated ${opts.layout.label} (${opts.paper.label}) for ${cfg.subject} — ${cfg.testType} (${cfg.count} items). Will sync when online.`,
         true,
         "alert-warn"
       );
@@ -1780,7 +1886,7 @@
       saveLocalStore();
       showAlert(
         "keySaveAlert",
-        `Saved & synced key [${cfg.keyId}] and generated 4-Up sheet for ${cfg.subject} — ${cfg.testType} (${cfg.count} items).`,
+        `Saved & synced key [${cfg.keyId}] and generated ${opts.layout.label} (${opts.paper.label}) for ${cfg.subject} — ${cfg.testType} (${cfg.count} items).`,
         true
       );
     } catch (err) {
@@ -1789,7 +1895,7 @@
       saveLocalStore();
       showAlert(
         "keySaveAlert",
-        `Saved locally [${cfg.keyId}] & generated sheet (pending Google Sheets sync): ${cfg.subject} — ${cfg.testType}.`,
+        `Saved locally [${cfg.keyId}] & generated ${opts.layout.label} (${opts.paper.label}) (pending Google Sheets sync): ${cfg.subject} — ${cfg.testType}.`,
         true,
         "alert-warn"
       );
@@ -1799,16 +1905,18 @@
     }
   }
 
-  function downloadFourUpHtml() {
+  function downloadPrintableHtml() {
     if (!isSheetGenerated || !lastGeneratedCfg) {
       const cfg = getValidatedBuilderConfig();
       if (cfg.error) return showAlert("keySaveAlert", cfg.error, false);
       renderSheetPreviewFromConfig(cfg);
     }
 
+    const opts = getSelectedPrintOptions();
     const sheetCss = document.getElementById("sheetStyles").textContent;
-    const fourUpHtml = document.getElementById("longBondFourUpBox").outerHTML;
-    const safeSlug = `${lastGeneratedCfg.subject}-${lastGeneratedCfg.testType}-${lastGeneratedCfg.count}items`
+    const sheetHtml = document.getElementById("printableSheetContainer").outerHTML;
+    const pad = opts.layoutKey === "1up" ? "6mm" : "3.5mm";
+    const safeSlug = `${opts.layout.slug}-${opts.paper.slug}-${lastGeneratedCfg.subject}-${lastGeneratedCfg.testType}-${lastGeneratedCfg.count}items`
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
@@ -1817,7 +1925,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${escapeHtml(lastGeneratedCfg.school)} — 4-Up Long Bond Answer Sheets</title>
+  <title>${escapeHtml(lastGeneratedCfg.school)} — ${escapeHtml(opts.layout.label)} (${escapeHtml(opts.paper.label)})</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -1832,6 +1940,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
       background: #1e293b;
       color: #fff;
       padding: 10px 14px;
@@ -1849,7 +1959,7 @@
     }
     ${sheetCss}
     @media print {
-      @page { size: 8.5in 13in; margin: 6mm; }
+      @page { size: ${opts.paper.pageCssSize}; margin: 6mm; }
       body {
         padding: 0;
         background: #fff;
@@ -1857,22 +1967,20 @@
         print-color-adjust: exact;
       }
       .toolbar { display: none; }
-      .long-bond-sheet {
-        width: 203.9mm;
-        height: 318.2mm;
-        padding: 3.5mm;
-        gap: 3.5mm;
+      .nup-sheet {
+        width: ${opts.paper.printW};
+        height: ${opts.paper.printH};
+        padding: ${pad};
+        gap: ${pad};
         border: none;
         margin: 0;
       }
-      .grid-frame .corner-mark,
       .q-grid-frame .corner-mark {
         background: #000 !important;
         border: 1px solid #000 !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      .grid-frame .qr-mark,
       .q-grid-frame .qr-mark {
         background: #fff !important;
         -webkit-print-color-adjust: exact;
@@ -1884,9 +1992,9 @@
 <body>
   <div class="toolbar">
     <span><strong>${escapeHtml(lastGeneratedCfg.school)}</strong> • ${escapeHtml(lastGeneratedCfg.subject)} • ${escapeHtml(lastGeneratedCfg.testType)} (${escapeHtml(lastGeneratedCfg.keyId)})</span>
-    <button onclick="window.print()">Print Long Bond (8.5 × 13 in, 100%)</button>
+    <button onclick="window.print()">Print ${escapeHtml(opts.paper.label)} — ${escapeHtml(opts.layout.label)}</button>
   </div>
-  ${fourUpHtml}
+  ${sheetHtml}
 </body>
 </html>`;
 
@@ -1894,7 +2002,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `4up-longbond-${safeSlug || "answer-sheet"}.html`;
+    a.download = `${safeSlug || "answer-sheet"}.html`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -2563,6 +2671,7 @@
   window.addEventListener("beforeunload", stopCamera);
   window.addEventListener("DOMContentLoaded", () => {
     updateNetworkIndicator();
+    onPrintOptionsChange();
     loadInitialData();
     renderAnswerKeyBuilder();
   });
