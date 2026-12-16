@@ -2,12 +2,163 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#1e293b">
-  <title>DRANHS ZipGrade Suite — Create Key & Sheet</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DRANHS ZipGrade Suite — Create Key & Sheet (Landscape)</title>
   <link rel="stylesheet" href="./css/styles.css">
-  <link rel="stylesheet" href="./css/sheet.css">
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    .sheet-preview-box {
+      margin-top: 14px;
+      padding: 16px;
+      background: #e2e8f0;
+      border-radius: 10px;
+      overflow: auto;
+    }
+
+    /* Landscape sheet canvas (wider than tall) */
+    .omr-sheet.landscape-sheet {
+      position: relative;
+      width: 980px;
+      min-height: 740px;
+      margin: 0 auto;
+      background: #ffffff;
+      color: #0f172a;
+      padding: 36px 40px 34px 40px;
+      box-sizing: border-box;
+      border: 1px solid #cbd5e1;
+      font-family: Arial, sans-serif;
+    }
+
+    /* 4 Corner Registration Markers with Quiet Zones */
+    .reg-corner {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      background: #000000;
+      border: 4px solid #ffffff;
+      box-shadow: 0 0 0 2px #ffffff;
+    }
+    .reg-tl { top: 12px; left: 12px; }
+    .reg-tr { top: 12px; right: 12px; }
+    .reg-bl { bottom: 12px; left: 12px; }
+    .reg-br { bottom: 12px; right: 12px; }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .sheet-meta-lines {
+      flex: 1;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .sheet-qr-box {
+      width: 84px;
+      text-align: center;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Landscape uses 2 or 3 side-by-side columns comfortably */
+    .sheet-columns {
+      display: grid;
+      gap: 22px;
+      align-items: start;
+    }
+    .sheet-columns.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .sheet-columns.cols-3 { grid-template-columns: repeat(3, 1fr); }
+
+    .col-block {
+      position: relative;
+    }
+
+    /* Column Markers (A..E vertical ticks) */
+    .col-tick-header {
+      display: flex;
+      align-items: flex-end;
+      margin-left: 44px;
+      margin-bottom: 6px;
+      height: 26px;
+    }
+    .col-tick-slot {
+      width: 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .col-tick-bar {
+      width: 6px;
+      height: 14px;
+      background: #000000;
+      margin-top: 2px;
+    }
+
+    /* Question Row + Row Marker (horizontal tick) + Bigger Bubbles */
+    .omr-row {
+      display: flex;
+      align-items: center;
+      height: 30px;
+      margin-bottom: 3px;
+    }
+    .row-tick-bar {
+      width: 14px;
+      height: 6px;
+      background: #000000;
+      margin-right: 6px;
+      flex-shrink: 0;
+    }
+    .omr-qnum {
+      width: 24px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: right;
+      margin-right: 6px;
+      flex-shrink: 0;
+    }
+    .omr-bubble {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #0f172a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      margin: 0 5px;
+      box-sizing: border-box;
+      flex-shrink: 0;
+    }
+
+    @page {
+      size: landscape;
+      margin: 8mm;
+    }
+
+    @media print {
+      .topbar, .card.no-print { display: none !important; }
+      .wrap { max-width: none; padding: 0; margin: 0; }
+      .card { box-shadow: none; border: none; padding: 0; margin: 0; }
+      .sheet-preview-box { background: none; padding: 0; margin: 0; overflow: visible; }
+      .omr-sheet.landscape-sheet {
+        border: none;
+        width: 100%;
+        min-height: auto;
+        padding: 24px 28px;
+      }
+      .reg-corner, .col-tick-bar, .row-tick-bar, .omr-bubble {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
 </head>
 <body>
 
@@ -15,137 +166,217 @@
   <div class="topbar-row">
     <div>
       <div class="topbar-title">DRANHS ZipGrade Suite</div>
-      <div class="topbar-sub">Standardized Key + Printable Sheet Builder (1-Up & 2-Up Landscape)</div>
+      <div class="topbar-sub">Landscape Answer Key Builder • Bigger Bubbles + Row &amp; Column Markers</div>
     </div>
     <span class="net-pill" id="netStatusPill">Online</span>
   </div>
   <nav class="nav-tabs" aria-label="Main Navigation">
-    <a class="nav-tab" href="./index.html">1. Scan & Grade</a>
-    <a class="nav-tab active" href="./builder.html">2. Create Key & Sheet</a>
+    <a class="nav-tab" href="./index.html">1. Scan &amp; Grade</a>
+    <a class="nav-tab active" href="./builder.html">2. Create Key &amp; Sheet</a>
   </nav>
 </div>
 
 <div class="wrap">
-  <div class="card no-print" id="savedKeysCard">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-      <h3 style="margin:0;">Already Made Answer Keys (<span id="savedKeysCount">0</span>)</h3>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button type="button" class="warn" style="padding:6px 10px; font-size:12px;" onclick="syncAllPending()">Sync (<span id="pendingCountSpan">0</span>)</button>
-        <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="refreshKeysFromCloud()">Refresh Keys</button>
-      </div>
-    </div>
-    <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its printable sheet using your selected format.</div>
-    <div id="savedKeysList" class="saved-keys-box">
-      <div class="hint" style="margin:0;">No answer keys saved yet.</div>
-    </div>
-  </div>
-
-  <div class="card no-print" id="builderFormCard">
-    <h3>Create Answer Key & Generate Answer Sheet Together</h3>
-    <div class="hint">Saving once creates a linked <strong>Key ID</strong>, saves the answer key locally and to Google Sheets, embeds the key into the top-right QR anchor, and renders 4 solid corner registration squares with quiet zones.</div>
-
+  <div class="card no-print">
+    <h3>Create Answer Key &amp; Landscape Printable Sheet</h3>
     <div class="row">
       <div class="col">
-        <label for="sheetSchoolInput">Name of School *</label>
-        <input type="text" id="sheetSchoolInput" value="Daniel R. Aguinaldo National High School" placeholder="Enter school name">
+        <label for="builderSubject">Subject</label>
+        <input type="text" id="builderSubject" placeholder="e.g., General Mathematics" oninput="renderSheetPreview()">
       </div>
       <div class="col">
-        <label for="akSubjectInput">Subject *</label>
-        <input type="text" id="akSubjectInput" list="subjectSuggestions" placeholder="e.g., General Mathematics">
-        <datalist id="subjectSuggestions"></datalist>
-      </div>
-    </div>
-
-    <div class="row">
-      <div class="col">
-        <label for="sheetTestTypeSelect">Type of Test (3 Terms: 2 Summative + 1 Term Test Each) *</label>
-        <select id="sheetTestTypeSelect" onchange="onSheetTestTypeChange()">
-          <option value="Term 1 - Summative Test 1">Term 1 - Summative Test 1</option>
-          <option value="Term 1 - Summative Test 2">Term 1 - Summative Test 2</option>
-          <option value="Term 1 - Term Test">Term 1 - Term Test</option>
-          <option value="Term 2 - Summative Test 1">Term 2 - Summative Test 1</option>
-          <option value="Term 2 - Summative Test 2">Term 2 - Summative Test 2</option>
-          <option value="Term 2 - Term Test">Term 2 - Term Test</option>
-          <option value="Term 3 - Summative Test 1">Term 3 - Summative Test 1</option>
-          <option value="Term 3 - Summative Test 2">Term 3 - Summative Test 2</option>
-          <option value="Term 3 - Term Test">Term 3 - Term Test</option>
-          <option value="Others">Others (Custom Test Name)</option>
-        </select>
+        <label for="builderTestType">Test / Quiz Title</label>
+        <input type="text" id="builderTestType" placeholder="e.g., Quarter 1 Exam" oninput="renderSheetPreview()">
       </div>
       <div class="col">
-        <label for="akItemCountSelect">Number of Items *</label>
-        <select id="akItemCountSelect" onchange="renderAnswerKeyBuilder()">
-          <option value="20">20 Items (2 Columns)</option>
-          <option value="30">30 Items (2 Columns)</option>
-          <option value="40">40 Items (2 Columns)</option>
-          <option value="50">50 Items (3 Columns)</option>
-          <option value="60" selected>60 Items (3 Columns)</option>
+        <label for="builderNumItems">Number of Items</label>
+        <input type="number" id="builderNumItems" min="1" max="90" value="40" onchange="rebuildAnswerKeyGrid(); renderSheetPreview();">
+      </div>
+      <div class="col">
+        <label for="builderColumns">Landscape Columns</label>
+        <select id="builderColumns" onchange="renderSheetPreview()">
+          <option value="2" selected>2 Columns (Extra Large Bubbles)</option>
+          <option value="3">3 Columns (Compact Landscape)</option>
         </select>
       </div>
     </div>
 
-    <div id="customTestTypeWrap" class="hidden">
-      <label for="sheetCustomTestInput">Custom Test Type / Name *</label>
-      <input type="text" id="sheetCustomTestInput" placeholder="e.g., Diagnostic Test, Performance Task 1, Long Quiz">
+    <div class="row" style="margin-top:12px;">
+      <button type="button" class="success" id="saveKeyBtn" onclick="saveAnswerKey()">Save Answer Key</button>
+      <button type="button" class="secondary" onclick="window.print()">Print Landscape Sheet</button>
     </div>
+    <div id="builderAlert" class="alert hidden"></div>
 
-    <div class="print-options-panel" id="printOptionsSection">
-      <div class="print-options-title">
-        <span>Paper Size & Layout (2-Up Landscape Side-by-Side)</span>
-        <span class="print-spec-pill" id="printSpecBadge">A4 Landscape (297 × 210 mm) • 2 Sheets/Page</span>
-      </div>
-
-      <label style="margin-top:6px;">Paper Size</label>
-      <div class="choice-btn-group" role="group" aria-label="Paper Size">
-        <button type="button" class="opt-chip-btn" id="paperBtn_short" onclick="selectPaperSize('short')">Short Bond (8.5×11")</button>
-        <button type="button" class="opt-chip-btn" id="paperBtn_long" onclick="selectPaperSize('long')">Long Bond (8.5×13")</button>
-        <button type="button" class="opt-chip-btn active" id="paperBtn_a4" onclick="selectPaperSize('a4')">A4 (210×297mm)</button>
-      </div>
-
-      <label style="margin-top:10px;">Sheets Per Page</label>
-      <div class="choice-btn-group" role="group" aria-label="Sheets Per Page">
-        <button type="button" class="opt-chip-btn active" id="layoutBtn_2up_land" onclick="selectLayoutMode('2up_land')">2 Sheets / Page (Landscape)</button>
-        <button type="button" class="opt-chip-btn" id="layoutBtn_1up" onclick="selectLayoutMode('1up')">1 Sheet / Page (Portrait)</button>
-      </div>
-
-      <div class="row" style="margin-top:12px;">
-        <button type="button" id="printZipGradeBtn" style="flex:1;" onclick="openPrintZipGradeTab()" disabled>Print ZipGrade (Opens Clean Print View)</button>
-      </div>
-      <div class="hint">2-Up Landscape places two ZipGrade sheets side-by-side on a landscape page with a single center cut line.</div>
-    </div>
-
-    <div class="row" style="margin-top: 12px; align-items: center;">
-      <div class="col">
-        <h4 style="margin:0;">Answer Key Selections</h4>
-        <div class="hint" style="margin-top:2px;">Type 1=A, 2=B, 3=C, 4=D, 5=E and press <strong>Enter</strong> / <strong>Down</strong> / <strong>Right</strong> for next item; press <strong>Up</strong> / <strong>Left</strong> to go back and auto-clear the previous item.</div>
-      </div>
-      <div class="col" style="text-align:right;">
-        <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearKeyBuilder()">Clear Key Selections</button>
-      </div>
-    </div>
-    <div id="akBubbleList" class="bubble-list"></div>
-
-    <div class="row" style="margin-top: 14px;">
-      <button type="button" class="success" id="saveKeyBtn" style="flex:1;" onclick="saveKeyAndGenerateSheet()">Save Key & Generate Answer Sheet</button>
-    </div>
-    <div id="keySaveAlert" class="alert hidden"></div>
+    <h4 style="margin-top:16px;">Answer Key Selection</h4>
+    <div id="builderKeyGrid" class="bubble-list"></div>
   </div>
 
-  <div id="sheetGeneratedOutput" class="hidden">
-    <div class="card" id="printPreviewCard">
-      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <h4 style="margin:0;" id="previewCardTitle">Printable Answer Sheet Preview</h4>
-        <span class="key-id-chip" id="generatedKeyIdBadge"></span>
-      </div>
-      <div class="hint no-print" id="previewCardHint">Each sheet has 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR key anchor.</div>
-      <div class="sheet-preview-wrap">
-        <div class="nup-sheet paper-a4 layout-2up-land" id="printableSheetContainer"></div>
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;" class="no-print">
+      <h3 style="margin:0;">Landscape Sheet Preview (Bigger Bubbles + Row &amp; Column Markers)</h3>
+      <span class="hint" style="margin:0;">4 corner squares + Q1..QN row ticks + A..E column ticks</span>
+    </div>
+    <div class="sheet-preview-box">
+      <div class="omr-sheet landscape-sheet" id="omrSheetPreview">
+        <div class="reg-corner reg-tl"></div>
+        <div class="reg-corner reg-tr"></div>
+        <div class="reg-corner reg-bl"></div>
+        <div class="reg-corner reg-br"></div>
+
+        <div class="sheet-header">
+          <div class="sheet-meta-lines">
+            <div><strong>Subject:</strong> <span id="prevSubject">—</span> &nbsp;|&nbsp; <strong>Test:</strong> <span id="prevTest">—</span></div>
+            <div><strong>Name:</strong> ________________________________________ &nbsp; <strong>Section:</strong> ________________</div>
+            <div><strong>Items:</strong> <span id="prevItems">40</span> &nbsp;|&nbsp; <strong>Format:</strong> Landscape &nbsp;|&nbsp; <strong>Key ID:</strong> <span id="prevKeyId">PENDING</span></div>
+          </div>
+          <div class="sheet-qr-box">
+            <div id="sheetQrContainer"></div>
+            <div>Key QR</div>
+          </div>
+        </div>
+
+        <div class="sheet-columns cols-2" id="sheetColumnsContainer"></div>
       </div>
     </div>
   </div>
 </div>
 
 <script src="./js/storage.js"></script>
-<script src="./js/builder.js"></script>
+<script>
+  let builderAnswers = {};
+  let currentPreviewKeyId = "KEY_" + Date.now().toString(36).toUpperCase();
+
+  function rebuildAnswerKeyGrid() {
+    const count = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 40));
+    const grid = document.getElementById("builderKeyGrid");
+    grid.innerHTML = "";
+
+    for (let q = 1; q <= count; q++) {
+      const selected = builderAnswers[q] || "";
+      const bubbles = CHOICES.map(ch => {
+        const activeClass = selected === ch ? "shaded" : "";
+        return `<span class="bubble ${activeClass}" onclick="pickKeyAnswer(${q}, '${ch}')">${ch}</span>`;
+      }).join("");
+      grid.innerHTML += `
+        <div class="item-row">
+          <div class="item-left">
+            <span class="q-label">${q}.</span>
+            ${bubbles}
+          </div>
+          <span class="hint" id="keyAnsLabel_${q}">${selected || "—"}</span>
+        </div>`;
+    }
+  }
+
+  function pickKeyAnswer(q, letter) {
+    builderAnswers[q] = builderAnswers[q] === letter ? "" : letter;
+    CHOICES.forEach(ch => {
+      const el = document.querySelector(`#builderKeyGrid .item-row:nth-child(${q}) .bubble:nth-child(${CHOICES.indexOf(ch) + 2})`);
+      if (el) el.classList.toggle("shaded", builderAnswers[q] === ch);
+    });
+    const lbl = document.getElementById(`keyAnsLabel_${q}`);
+    if (lbl) lbl.innerText = builderAnswers[q] || "—";
+  }
+
+  function renderColumnBlock(startQ, endQ) {
+    if (startQ > endQ) return "";
+
+    const colTicksHtml = CHOICES.map(ch => `
+      <div class="col-tick-slot">
+        <span>${ch}</span>
+        <div class="col-tick-bar"></div>
+      </div>`).join("");
+
+    let rowsHtml = "";
+    for (let q = startQ; q <= endQ; q++) {
+      const bubblesHtml = CHOICES.map(ch => `<span class="omr-bubble">${ch}</span>`).join("");
+      rowsHtml += `
+        <div class="omr-row" data-q="${q}">
+          <div class="row-tick-bar" title="Row ${q} Marker"></div>
+          <span class="omr-qnum">${q}.</span>
+          ${bubblesHtml}
+        </div>`;
+    }
+
+    return `
+      <div class="col-block">
+        <div class="col-tick-header">${colTicksHtml}</div>
+        ${rowsHtml}
+      </div>`;
+  }
+
+  function renderSheetPreview() {
+    const subj = document.getElementById("builderSubject").value.trim() || "Subject";
+    const test = document.getElementById("builderTestType").value.trim() || "Assessment";
+    const numItems = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 40));
+    const numCols = Math.max(2, Math.min(3, parseInt(document.getElementById("builderColumns").value, 10) || 2));
+
+    document.getElementById("prevSubject").innerText = subj;
+    document.getElementById("prevTest").innerText = test;
+    document.getElementById("prevItems").innerText = numItems;
+    document.getElementById("prevKeyId").innerText = currentPreviewKeyId;
+
+    const colsContainer = document.getElementById("sheetColumnsContainer");
+    colsContainer.className = `sheet-columns cols-${numCols}`;
+
+    const perCol = Math.ceil(numItems / numCols);
+    let colsHtml = "";
+    for (let c = 0; c < numCols; c++) {
+      const startQ = c * perCol + 1;
+      const endQ = Math.min(numItems, (c + 1) * perCol);
+      colsHtml += renderColumnBlock(startQ, endQ);
+    }
+    colsContainer.innerHTML = colsHtml;
+
+    const qrBox = document.getElementById("sheetQrContainer");
+    qrBox.innerHTML = "";
+    if (typeof QRCode === "function") {
+      new QRCode(qrBox, {
+        text: JSON.stringify({ kid: currentPreviewKeyId, subj, test, items: numItems, layout: "landscape" }),
+        width: 76,
+        height: 76
+      });
+    }
+  }
+
+  async function saveAnswerKey() {
+    const subject = document.getElementById("builderSubject").value.trim();
+    const testType = document.getElementById("builderTestType").value.trim();
+    const numItems = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 40));
+
+    if (!subject || !testType) {
+      return alert("Enter both Subject and Test / Quiz Title.");
+    }
+
+    const answers = [];
+    for (let q = 1; q <= numItems; q++) {
+      answers.push(builderAnswers[q] || "");
+    }
+
+    const keyObj = {
+      keyId: currentPreviewKeyId,
+      subject,
+      testType,
+      numItems,
+      answers
+    };
+
+    if (!appData.subjects.includes(subject)) appData.subjects.push(subject);
+    const existingIdx = appData.keys.findIndex(k => k.subject === subject && k.testType === testType);
+    if (existingIdx >= 0) appData.keys[existingIdx] = keyObj;
+    else appData.keys.push(keyObj);
+
+    saveLocalStore();
+    renderSheetPreview();
+    showAlert("builderAlert", `Saved answer key "${subject} — ${testType}" (${numItems} items) locally.`, true);
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    updateNetworkIndicator();
+    loadLocalStore();
+    rebuildAnswerKeyGrid();
+    renderSheetPreview();
+  });
+</script>
 </body>
 </html>
