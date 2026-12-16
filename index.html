@@ -58,6 +58,7 @@
       <button type="button" class="warn" id="manualSnapBtn" onclick="captureManualFallback()" disabled>Capture & Auto-Find</button>
       <button type="button" class="secondary" id="rearmAutoBtn" onclick="rearmAutoScan()" disabled>Scan Another Sheet</button>
       <button type="button" class="secondary" id="stopCamBtn" onclick="stopCamera()" disabled>Stop Camera</button>
+      <button type="button" class="secondary" id="diagToggleBtn" onclick="toggleDiagnosticMode()">Diagnostic Mode: OFF</button>
     </div>
 
     <div class="camera-box">
@@ -69,7 +70,7 @@
 
     <div id="manualFallbackSection" class="hidden">
       <div class="manual-toolbar">
-        <span><strong>Manual / Guided 4-Corner Adjust:</strong> Drag the 4 corner circles onto the black corner squares if lighting or cut margins affected auto-find.</span>
+        <span><strong>Manual / Guided 4-Corner Adjust:</strong> Drag the 4 corner circles onto the black corner squares if lighting, tilt, or margins affected auto-find.</span>
         <div style="display:flex; gap:6px;">
           <button type="button" class="success" style="padding:6px 11px; font-size:12px;" onclick="applyManualQuadWarp()">Re-Warp & Grade</button>
           <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="hideManualFallback()">Hide Editor</button>
@@ -87,13 +88,34 @@
       </div>
       <div class="col">
         <div class="hint">
-          Perspective-warps the 4 corner markers into the master grid and compares each <strong>A–E bubble interior</strong> against its surrounding ring—ignoring printed letters, outlines, and uneven lighting.
+          Perspective-warps the 4 corner markers into a fixed canonical grid and measures interior shading density vs. the surrounding ring—ignoring outer circles, printed letters, and uneven lighting.
         </div>
       </div>
     </div>
 
     <canvas id="scanCanvas"></canvas>
     <div id="scanStatus" class="hint"></div>
+
+    <div id="diagnosticPanel" class="hidden" style="margin-top:14px; border:1px solid #cbd5e1; border-radius:10px; padding:12px; background:#f8fafc;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <h4 style="margin:0;">OMR Diagnostic & Coordinate Validation Mode</h4>
+        <span class="hint" style="margin:0;" id="diagWarpInfo">Canonical Frame: 760 × 980</span>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <div class="col">
+          <div class="hint" style="font-weight:700; color:#0f172a; margin-top:0;">1. Original Photo & Ordered Corners (TL, TR, BR, BL)</div>
+          <canvas id="diagOriginalCanvas" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; background:#fff; margin-top:4px;"></canvas>
+        </div>
+        <div class="col">
+          <div class="hint" style="font-weight:700; color:#0f172a; margin-top:0;">2. Warped Image + Master Bubble Grid & ROI</div>
+          <canvas id="diagGridCanvas" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; background:#fff; margin-top:4px;"></canvas>
+        </div>
+      </div>
+      <div style="margin-top:10px; max-height:240px; overflow:auto; background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:8px;">
+        <div class="hint" style="font-weight:700; color:#0f172a; margin-top:0;">3. Per-Question Interior Darkness / Fill-Density Scores (A–E)</div>
+        <div id="diagScoresTable" class="hint" style="margin-top:6px;">Scan a sheet to inspect bubble density scores.</div>
+      </div>
+    </div>
   </div>
 
   <div class="card">
