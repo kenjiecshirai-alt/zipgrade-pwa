@@ -15,7 +15,7 @@
   <div class="topbar-row">
     <div>
       <div class="topbar-title">DRANHS ZipGrade Suite</div>
-      <div class="topbar-sub">Standardized Key + Printable Sheet Builder (Short • Long • A4 • A4 4-Up)</div>
+      <div class="topbar-sub">Standardized Key + Printable Sheet Builder (1-Up & 2-Up Landscape)</div>
     </div>
     <span class="net-pill" id="netStatusPill">Online</span>
   </div>
@@ -91,22 +91,27 @@
 
     <div class="print-options-panel" id="printOptionsSection">
       <div class="print-options-title">
-        <span>Standardized Format (Short Bond • Long Bond • A4 • A4 4-Up)</span>
-        <span class="print-spec-pill" id="printSpecBadge">Short Bond (8.5 × 11 in) • 1 Sheet/Page</span>
+        <span>Paper Size & Layout (2-Up Landscape Side-by-Side)</span>
+        <span class="print-spec-pill" id="printSpecBadge">A4 Landscape (297 × 210 mm) • 2 Sheets/Page</span>
       </div>
 
-      <label style="margin-top:6px;">Select Sheet Format</label>
-      <div class="choice-btn-group" role="group" aria-label="Sheet Format">
-        <button type="button" class="opt-chip-btn active" id="formatBtn_short" onclick="selectSheetFormat('short')">Short Bond (8.5×11")</button>
-        <button type="button" class="opt-chip-btn" id="formatBtn_long" onclick="selectSheetFormat('long')">Long Bond (8.5×13")</button>
-        <button type="button" class="opt-chip-btn" id="formatBtn_a4" onclick="selectSheetFormat('a4')">A4 (210×297mm)</button>
-        <button type="button" class="opt-chip-btn" id="formatBtn_a4_4up" onclick="selectSheetFormat('a4_4up')">A4 • 4 Sheets/Page</button>
+      <label style="margin-top:6px;">Paper Size</label>
+      <div class="choice-btn-group" role="group" aria-label="Paper Size">
+        <button type="button" class="opt-chip-btn" id="paperBtn_short" onclick="selectPaperSize('short')">Short Bond (8.5×11")</button>
+        <button type="button" class="opt-chip-btn" id="paperBtn_long" onclick="selectPaperSize('long')">Long Bond (8.5×13")</button>
+        <button type="button" class="opt-chip-btn active" id="paperBtn_a4" onclick="selectPaperSize('a4')">A4 (210×297mm)</button>
+      </div>
+
+      <label style="margin-top:10px;">Sheets Per Page</label>
+      <div class="choice-btn-group" role="group" aria-label="Sheets Per Page">
+        <button type="button" class="opt-chip-btn active" id="layoutBtn_2up_land" onclick="selectLayoutMode('2up_land')">2 Sheets / Page (Landscape)</button>
+        <button type="button" class="opt-chip-btn" id="layoutBtn_1up" onclick="selectLayoutMode('1up')">1 Sheet / Page (Portrait)</button>
       </div>
 
       <div class="row" style="margin-top:12px;">
         <button type="button" id="printZipGradeBtn" style="flex:1;" onclick="openPrintZipGradeTab()" disabled>Print ZipGrade (Opens Clean Print View)</button>
       </div>
-      <div class="hint">All formats use the exact same standardized template and proportions without stretching or distortion.</div>
+      <div class="hint">2-Up Landscape places two ZipGrade sheets side-by-side on a landscape page with a single center cut line.</div>
     </div>
 
     <div class="row" style="margin-top: 12px; align-items: center;">
@@ -134,7 +139,7 @@
       </div>
       <div class="hint no-print" id="previewCardHint">Each sheet has 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR key anchor.</div>
       <div class="sheet-preview-wrap">
-        <div class="nup-sheet paper-short layout-1up" id="printableSheetContainer"></div>
+        <div class="nup-sheet paper-a4 layout-2up-land" id="printableSheetContainer"></div>
       </div>
     </div>
   </div>
