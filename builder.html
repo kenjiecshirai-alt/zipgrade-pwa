@@ -15,7 +15,7 @@
   <div class="topbar-row">
     <div>
       <div class="topbar-title">DRANHS ZipGrade Suite</div>
-      <div class="topbar-sub">Unified Key + Printable Sheet Builder (Long • Short • A4)</div>
+      <div class="topbar-sub">Standardized Key + Printable Sheet Builder (Short • Long • A4 • A4 4-Up)</div>
     </div>
     <span class="net-pill" id="netStatusPill">Online</span>
   </div>
@@ -34,7 +34,7 @@
         <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="refreshKeysFromCloud()">Refresh Keys</button>
       </div>
     </div>
-    <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its printable sheet using your selected Paper Size & Set-Up.</div>
+    <div class="hint">Click <strong>Regenerate Sheet</strong> on any previously made answer key to load it and generate its printable sheet using your selected format.</div>
     <div id="savedKeysList" class="saved-keys-box">
       <div class="hint" style="margin:0;">No answer keys saved yet.</div>
     </div>
@@ -91,28 +91,22 @@
 
     <div class="print-options-panel" id="printOptionsSection">
       <div class="print-options-title">
-        <span>Print Options (Click Paper Size & Set-Up Before Printing)</span>
-        <span class="print-spec-pill" id="printSpecBadge">Long Bond (8.5 × 13 in) • 4-Up (4 Sheets/Page)</span>
+        <span>Standardized Format (Short Bond • Long Bond • A4 • A4 4-Up)</span>
+        <span class="print-spec-pill" id="printSpecBadge">Short Bond (8.5 × 11 in) • 1 Sheet/Page</span>
       </div>
 
-      <label style="margin-top:6px;">1. Paper Size</label>
-      <div class="choice-btn-group" role="group" aria-label="Paper Size">
-        <button type="button" class="opt-chip-btn active" id="paperBtn_long" onclick="selectPaperSize('long')">Long Bond (8.5×13")</button>
-        <button type="button" class="opt-chip-btn" id="paperBtn_short" onclick="selectPaperSize('short')">Short Bond (8.5×11")</button>
-        <button type="button" class="opt-chip-btn" id="paperBtn_a4" onclick="selectPaperSize('a4')">A4 (210×297mm)</button>
-      </div>
-
-      <label style="margin-top:10px;">2. Sheet Set-Up</label>
-      <div class="choice-btn-group" role="group" aria-label="Sheet Set-Up">
-        <button type="button" class="opt-chip-btn active" id="layoutBtn_4up" onclick="selectSheetLayout('4up')">4-Up (4 Sheets/Page)</button>
-        <button type="button" class="opt-chip-btn" id="layoutBtn_2up" onclick="selectSheetLayout('2up')">2-Up (2 Sheets/Page)</button>
-        <button type="button" class="opt-chip-btn" id="layoutBtn_1up" onclick="selectSheetLayout('1up')">1-Up (1 Full Sheet)</button>
+      <label style="margin-top:6px;">Select Sheet Format</label>
+      <div class="choice-btn-group" role="group" aria-label="Sheet Format">
+        <button type="button" class="opt-chip-btn active" id="formatBtn_short" onclick="selectSheetFormat('short')">Short Bond (8.5×11")</button>
+        <button type="button" class="opt-chip-btn" id="formatBtn_long" onclick="selectSheetFormat('long')">Long Bond (8.5×13")</button>
+        <button type="button" class="opt-chip-btn" id="formatBtn_a4" onclick="selectSheetFormat('a4')">A4 (210×297mm)</button>
+        <button type="button" class="opt-chip-btn" id="formatBtn_a4_4up" onclick="selectSheetFormat('a4_4up')">A4 • 4 Sheets/Page</button>
       </div>
 
       <div class="row" style="margin-top:12px;">
         <button type="button" id="printZipGradeBtn" style="flex:1;" onclick="openPrintZipGradeTab()" disabled>Print ZipGrade (Opens Clean Print View)</button>
       </div>
-      <div class="hint">Click any paper size or set-up above—the preview updates right away before opening <strong>print-sheet.html</strong>.</div>
+      <div class="hint">All formats use the exact same standardized template and proportions without stretching or distortion.</div>
     </div>
 
     <div class="row" style="margin-top: 12px; align-items: center;">
@@ -140,7 +134,7 @@
       </div>
       <div class="hint no-print" id="previewCardHint">Each sheet has 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR key anchor.</div>
       <div class="sheet-preview-wrap">
-        <div class="nup-sheet paper-long layout-4up" id="printableSheetContainer"></div>
+        <div class="nup-sheet paper-short layout-1up" id="printableSheetContainer"></div>
       </div>
     </div>
   </div>
