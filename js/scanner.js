@@ -1,5 +1,15 @@
-const WARP_W = 720;
-const WARP_H = 900;
+const WARP_W = 760;
+const WARP_H = 980;
+
+const MASTER_TEMPLATE = {
+  gridLeft: 0.055,
+  gridRight: 0.965,
+  gridTop: 0.085,
+  gridBottom: 0.965,
+  colGapRatio: 0.032,
+  numColRatio: 0.145,
+  headerHeightRatio: 0.055
+};
 
 let studentAnswers = {};
 let mistakeItems = new Set();
@@ -7,6 +17,7 @@ let lastDecodedQrRaw = "";
 
 let mediaStream = null;
 let capturedImage = null;
+let multiSheetWarps = [];
 let watchTimer = null;
 let alignedStreak = 0;
 let autoScanDone = false;
@@ -117,6 +128,29 @@ function onSubjectChange() {
   onKeyChange();
 }
 
+function updateScanSummaryCounts() {
+  const keyObj = getActiveKey();
+  const total = keyObj ? Number(keyObj.numItems) || 0 : 0;
+  let detected = 0;
+  let multi = 0;
+
+  for (let q = 1; q <= total; q++) {
+    if (mistakeItems.has(q)) {
+      multi++;
+    } else if (studentAnswers[q]) {
+      detected++;
+    }
+  }
+  const unanswered = Math.max(0, total - detected - multi);
+
+  const detEl = document.getElementById("detectedCountSpan");
+  const unansEl = document.getElementById("unansweredCountSpan");
+  const multiEl = document.getElementById("multiCountSpan");
+  if (detEl) detEl.innerText = detected;
+  if (unansEl) unansEl.innerText = unanswered;
+  if (multiEl) multiEl.innerText = multi;
+}
+
 function onKeyChange() {
   updateBanner();
   const keyObj = getActiveKey();
@@ -124,7 +158,7 @@ function onKeyChange() {
   mistakeItems.clear();
   const list = document.getElementById("bubbleList");
   list.innerHTML = "";
-  const total = keyObj ? keyObj.numItems : 0;
+  const total = keyObj ? Number(keyObj.numItems) || 0 : 0;
   document.getElementById("itemCountLabel").innerText = total;
 
   for (let q = 1; q <= total; q++) {
@@ -142,6 +176,7 @@ function onKeyChange() {
       </div>`;
   }
 
+  updateScanSummaryCounts();
   if (capturedImage) rescanCapturedImage();
 }
 
@@ -177,6 +212,7 @@ function setRowState(q, shadedLetters, isMistake) {
       if (inp) inp.value = "";
     }
   }
+  updateScanSummaryCounts();
 }
 
 function clearRow(q) { setRowState(q, [], false); }
@@ -204,8 +240,9 @@ function clearAllAnswers() {
   studentAnswers = {};
   mistakeItems.clear();
   const keyObj = getActiveKey();
-  const total = keyObj ? keyObj.numItems : 0;
+  const total = keyObj ? Number(keyObj.numItems) || 0 : 0;
   for (let q = 1; q <= total; q++) clearRow(q);
+  updateScanSummaryCounts();
 }
 
 /* ==================== CAMERA & PERSPECTIVE WARP ==================== */
@@ -236,7 +273,7 @@ async function startCamera() {
     document.getElementById("stopCamBtn").disabled = false;
     document.getElementById("autoBadge").innerText = "Scanning frame for 4 corner markers + QR...";
     document.getElementById("scanStatus").innerText =
-      "Perspective auto-scanner active: hold phone naturally over the sheet (any angle or distance).";
+      "Perspective auto-scanner active: supports single sheets and A4 4-up sheets at any angle.";
 
     watchTimer = setInterval(checkCornersAndAutoScan, 180);
   } catch (err) {
@@ -248,6 +285,7 @@ function rearmAutoScan() {
   autoScanDone = false;
   alignedStreak = 0;
   lastDecodedQrRaw = "";
+  multiSheetWarps = [];
   hideManualFallback();
   clearLiveOverlay();
   document.getElementById("autoBadge").innerText = "Scanning frame for 4 corner markers + QR...";
@@ -345,24 +383,27 @@ function decodeQrWithLocation(canvasEl) {
   return { data: code.data, center: { x: cx, y: cy } };
 }
 
-function findSheetQuadAnywhere(imgData, w, h) {
+function buildLumaBuffer(imgData, w, h) {
   const luma = new Float32Array(w * h);
-  let totalLuma = 0;
+  let sum = 0;
   for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
     const v = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
     luma[p] = v;
-    totalLuma += v;
+    sum += v;
   }
-  const avgLuma = totalLuma / (w * h);
-  const darkCutoff = Math.max(48, Math.min(130, avgLuma * 0.54));
+  return { luma, avgLuma: sum / (w * h) };
+}
 
+function findCornerCandidatesInRegion(luma, w, h, rx0, ry0, rx1, ry1, avgLuma) {
+  const darkCutoff = Math.max(45, Math.min(132, avgLuma * 0.55));
   const visited = new Uint8Array(w * h);
-  const minArea = Math.max(55, Math.round((w * h) * 0.00014));
-  const maxArea = Math.round((w * h) * 0.012);
+  const regArea = Math.max(100, (rx1 - rx0) * (ry1 - ry0));
+  const minArea = Math.max(24, Math.round(regArea * 0.00018));
+  const maxArea = Math.max(minArea + 50, Math.round(regArea * 0.018));
   const candidates = [];
 
-  for (let y0 = 2; y0 < h - 2; y0++) {
-    for (let x0 = 2; x0 < w - 2; x0++) {
+  for (let y0 = Math.max(2, ry0); y0 < Math.min(h - 2, ry1); y0++) {
+    for (let x0 = Math.max(2, rx0); x0 < Math.min(w - 2, rx1); x0++) {
       const start = y0 * w + x0;
       if (visited[start] || luma[start] >= darkCutoff) continue;
 
@@ -386,10 +427,10 @@ function findSheetQuadAnywhere(imgData, w, h) {
 
         if (area > maxArea) break;
 
-        if (x > 1 && !visited[curr - 1] && luma[curr - 1] < darkCutoff) { visited[curr - 1] = 1; queue.push(curr - 1); }
-        if (x + 2 < w && !visited[curr + 1] && luma[curr + 1] < darkCutoff) { visited[curr + 1] = 1; queue.push(curr + 1); }
-        if (y > 1 && !visited[curr - w] && luma[curr - w] < darkCutoff) { visited[curr - w] = 1; queue.push(curr - w); }
-        if (y + 2 < h && !visited[curr + w] && luma[curr + w] < darkCutoff) { visited[curr + w] = 1; queue.push(curr + w); }
+        if (x > rx0 && !visited[curr - 1] && luma[curr - 1] < darkCutoff) { visited[curr - 1] = 1; queue.push(curr - 1); }
+        if (x + 1 < rx1 && !visited[curr + 1] && luma[curr + 1] < darkCutoff) { visited[curr + 1] = 1; queue.push(curr + 1); }
+        if (y > ry0 && !visited[curr - w] && luma[curr - w] < darkCutoff) { visited[curr - w] = 1; queue.push(curr - w); }
+        if (y + 1 < ry1 && !visited[curr + w] && luma[curr + w] < darkCutoff) { visited[curr + w] = 1; queue.push(curr + w); }
       }
 
       if (area < minArea || area > maxArea) continue;
@@ -399,7 +440,7 @@ function findSheetQuadAnywhere(imgData, w, h) {
       const fill = area / (bw * bh);
 
       if (aspect >= 0.65 && aspect <= 1.52 && fill >= 0.66) {
-        const pad = Math.max(4, Math.round(Math.max(bw, bh) * 0.45));
+        const pad = Math.max(3, Math.round(Math.max(bw, bh) * 0.45));
         let ringSum = 0, ringCount = 0;
         for (let ry = Math.max(0, minY - pad); ry <= Math.min(h - 1, maxY + pad); ry += 2) {
           for (let rx = Math.max(0, minX - pad); rx <= Math.min(w - 1, maxX + pad); rx += 2) {
@@ -409,7 +450,7 @@ function findSheetQuadAnywhere(imgData, w, h) {
           }
         }
         const ringLuma = ringCount ? ringSum / ringCount : 0;
-        if (ringLuma > darkCutoff + 25) {
+        if (ringLuma > darkCutoff + 22) {
           candidates.push({
             x: sumX / area,
             y: sumY / area,
@@ -421,15 +462,19 @@ function findSheetQuadAnywhere(imgData, w, h) {
     }
   }
 
-  if (candidates.length < 3) return null;
+  return candidates;
+}
+
+function assembleQuadFromCandidates(candidates, minW, minH, allowThreeCorners = true) {
+  if (!candidates || candidates.length < (allowThreeCorners ? 3 : 4)) return null;
 
   let bestQuad = null;
   let bestScore = -1;
 
   for (let i = 0; i < candidates.length; i++) {
     const refSize = candidates[i].size;
-    const group = candidates.filter(c => Math.abs(c.size - refSize) <= refSize * 0.48);
-    if (group.length < 3) continue;
+    const group = candidates.filter(c => Math.abs(c.size - refSize) <= refSize * 0.5);
+    if (group.length < (allowThreeCorners ? 3 : 4)) continue;
 
     let tl = null, tr = null, bl = null, br = null;
     let minSum = Infinity, maxSum = -Infinity, minDiff = Infinity, maxDiff = -Infinity;
@@ -444,10 +489,10 @@ function findSheetQuadAnywhere(imgData, w, h) {
     });
 
     const unique = new Set([tl, tr, bl, br].filter(Boolean));
-    if (unique.size < 3) continue;
+    if (unique.size < (allowThreeCorners ? 3 : 4)) continue;
 
     let inferredCount = 0;
-    if (unique.size === 3) {
+    if (unique.size === 3 && allowThreeCorners) {
       inferredCount = 1;
       if (!tl || tl === tr || tl === bl) {
         tl = { x: tr.x + bl.x - br.x, y: tr.y + bl.y - br.y, size: refSize };
@@ -467,13 +512,13 @@ function findSheetQuadAnywhere(imgData, w, h) {
 
     const avgW = (topW + botW) / 2;
     const avgH = (leftH + rightH) / 2;
-    if (avgW < w * 0.25 || avgH < h * 0.28) continue;
+    if (avgW < minW || avgH < minH) continue;
 
     const wRatio = Math.min(topW, botW) / Math.max(topW, botW);
     const hRatio = Math.min(leftH, rightH) / Math.max(leftH, rightH);
     const aspect = avgW / avgH;
 
-    if (wRatio < 0.72 || hRatio < 0.72 || aspect < 0.50 || aspect > 1.35) continue;
+    if (wRatio < 0.72 || hRatio < 0.72 || aspect < 0.45 || aspect > 1.35) continue;
 
     const quadArea = avgW * avgH;
     const score = quadArea * (inferredCount === 0 ? 1.25 : 0.85);
@@ -490,6 +535,36 @@ function findSheetQuadAnywhere(imgData, w, h) {
   }
 
   return bestQuad;
+}
+
+function findSheetQuadAnywhere(imgData, w, h) {
+  const { luma, avgLuma } = buildLumaBuffer(imgData, w, h);
+  const candidates = findCornerCandidatesInRegion(luma, w, h, 2, 2, w - 2, h - 2, avgLuma);
+  return assembleQuadFromCandidates(candidates, w * 0.22, h * 0.25, true);
+}
+
+function findFourUpSheetQuads(imgData, w, h) {
+  const { luma, avgLuma } = buildLumaBuffer(imgData, w, h);
+  const allCandidates = findCornerCandidatesInRegion(luma, w, h, 2, 2, w - 2, h - 2, avgLuma);
+  if (allCandidates.length < 12) return [];
+
+  const midX = w * 0.5;
+  const midY = h * 0.5;
+  const quadrants = [
+    { name: "TL", x0: 0, y0: 0, x1: midX + w * 0.08, y1: midY + h * 0.08 },
+    { name: "TR", x0: midX - w * 0.08, y0: 0, x1: w, y1: midY + h * 0.08 },
+    { name: "BL", x0: 0, y0: midY - h * 0.08, x1: midX + w * 0.08, y1: h },
+    { name: "BR", x0: midX - w * 0.08, y0: midY - h * 0.08, x1: w, y1: h }
+  ];
+
+  const found = [];
+  for (const q of quadrants) {
+    const qCand = allCandidates.filter(c => c.x >= q.x0 && c.x <= q.x1 && c.y >= q.y0 && c.y <= q.y1);
+    const quad = assembleQuadFromCandidates(qCand, w * 0.14, h * 0.16, true);
+    if (quad) found.push({ slot: q.name, quad });
+  }
+
+  return found.length >= 3 ? found : [];
 }
 
 function orientQuadUsingQr(quad, qrCenter) {
@@ -622,14 +697,15 @@ function checkCornersAndAutoScan() {
   const video = document.getElementById("cameraVideo");
   if (!video.videoWidth || !video.videoHeight) return;
 
-  workCanvas.width = 720;
-  workCanvas.height = Math.round(720 * (video.videoHeight / video.videoWidth));
+  workCanvas.width = 768;
+  workCanvas.height = Math.round(768 * (video.videoHeight / video.videoWidth));
   workCtx.drawImage(video, 0, 0, workCanvas.width, workCanvas.height);
 
   const qrHit = decodeQrWithLocation(workCanvas);
   if (qrHit && qrHit.data) applyQrKeySelection(qrHit.data);
 
   const imgData = workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height).data;
+  const fourUpQuads = findFourUpSheetQuads(imgData, workCanvas.width, workCanvas.height);
   let quad = findSheetQuadAnywhere(imgData, workCanvas.width, workCanvas.height);
   if (quad && qrHit && qrHit.center) {
     quad = orientQuadUsingQr(quad, qrHit.center);
@@ -638,7 +714,16 @@ function checkCornersAndAutoScan() {
   const badge = document.getElementById("autoBadge");
   const keyObj = getActiveKey();
 
-  if (quad && keyObj) {
+  if (fourUpQuads.length >= 3 && keyObj) {
+    alignedStreak++;
+    drawLiveDetectionOverlay(fourUpQuads[0].quad, alignedStreak >= 2);
+    badge.innerText = `A4 4-Up (${fourUpQuads.length} sheets) locked (${alignedStreak}/3)...`;
+    if (alignedStreak >= 3) {
+      autoScanDone = true;
+      badge.innerText = "Warping & grading all detected sheets...";
+      captureAndWarpFrame(video, quad, fourUpQuads);
+    }
+  } else if (quad && keyObj) {
     alignedStreak++;
     drawLiveDetectionOverlay(quad, alignedStreak >= 2);
     badge.innerText = `4 corners locked (${alignedStreak}/3) — holding steady...`;
@@ -646,7 +731,7 @@ function checkCornersAndAutoScan() {
     if (alignedStreak >= 3) {
       autoScanDone = true;
       badge.innerText = "Perspective-warping & grading...";
-      captureAndWarpFrame(video, quad);
+      captureAndWarpFrame(video, quad, []);
     }
   } else if (quad && !keyObj) {
     alignedStreak = 0;
@@ -661,31 +746,49 @@ function checkCornersAndAutoScan() {
   }
 }
 
-function captureAndWarpFrame(video, detectedWorkQuad) {
+function captureAndWarpFrame(video, detectedWorkQuad, fourUpQuads = []) {
   const snap = document.createElement("canvas");
-  snap.width = Math.min(1280, video.videoWidth);
+  snap.width = Math.min(1440, video.videoWidth);
   snap.height = Math.round(snap.width * (video.videoHeight / video.videoWidth));
   snap.getContext("2d").drawImage(video, 0, 0, snap.width, snap.height);
 
   const scale = snap.width / workCanvas.width;
-  const scaledQuad = {
+  const scaledQuad = detectedWorkQuad ? {
     tl: { x: detectedWorkQuad.tl.x * scale, y: detectedWorkQuad.tl.y * scale },
     tr: { x: detectedWorkQuad.tr.x * scale, y: detectedWorkQuad.tr.y * scale },
     bl: { x: detectedWorkQuad.bl.x * scale, y: detectedWorkQuad.bl.y * scale },
     br: { x: detectedWorkQuad.br.x * scale, y: detectedWorkQuad.br.y * scale }
-  };
+  } : null;
 
   rawSnapshotCanvas = snap;
   manualQuad = scaledQuad;
+  multiSheetWarps = [];
 
-  const warpedCanvas = warpQuadToCanonicalCanvas(snap, scaledQuad);
+  if (fourUpQuads && fourUpQuads.length >= 3) {
+    multiSheetWarps = fourUpQuads.map(entry => ({
+      slot: entry.slot,
+      canvas: warpQuadToCanonicalCanvas(snap, {
+        tl: { x: entry.quad.tl.x * scale, y: entry.quad.tl.y * scale },
+        tr: { x: entry.quad.tr.x * scale, y: entry.quad.tr.y * scale },
+        bl: { x: entry.quad.bl.x * scale, y: entry.quad.bl.y * scale },
+        br: { x: entry.quad.br.x * scale, y: entry.quad.br.y * scale }
+      })
+    }));
+  }
+
+  const primaryCanvas = multiSheetWarps.length
+    ? multiSheetWarps[0].canvas
+    : warpQuadToCanonicalCanvas(snap, scaledQuad);
+
   const img = new Image();
   img.onload = () => {
     capturedImage = img;
     rescanCapturedImage();
-    document.getElementById("autoBadge").innerText = "Scanned! Tap 'Scan Another Sheet' for next paper";
+    document.getElementById("autoBadge").innerText = multiSheetWarps.length
+      ? `Scanned A4 4-Up (${multiSheetWarps.length} sheets)! Tap 'Scan Another Sheet' next.`
+      : "Scanned! Tap 'Scan Another Sheet' for next paper";
   };
-  img.src = warpedCanvas.toDataURL("image/jpeg", 0.94);
+  img.src = primaryCanvas.toDataURL("image/jpeg", 0.95);
 }
 
 /* ==================== MANUAL / GUIDED FALLBACK CAPTURE ==================== */
@@ -695,7 +798,7 @@ function captureManualFallback() {
 
   autoScanDone = true;
   const snap = document.createElement("canvas");
-  snap.width = Math.min(1280, video.videoWidth);
+  snap.width = Math.min(1440, video.videoWidth);
   snap.height = Math.round(snap.width * (video.videoHeight / video.videoWidth));
   const sCtx = snap.getContext("2d", { willReadFrequently: true });
   sCtx.drawImage(video, 0, 0, snap.width, snap.height);
@@ -706,6 +809,16 @@ function captureManualFallback() {
   if (qrHit && qrHit.data) applyQrKeySelection(qrHit.data);
 
   const imgData = sCtx.getImageData(0, 0, snap.width, snap.height).data;
+  const fourUpQuads = findFourUpSheetQuads(imgData, snap.width, snap.height);
+  if (fourUpQuads.length >= 3) {
+    multiSheetWarps = fourUpQuads.map(entry => ({
+      slot: entry.slot,
+      canvas: warpQuadToCanonicalCanvas(snap, entry.quad)
+    }));
+  } else {
+    multiSheetWarps = [];
+  }
+
   let detected = findSheetQuadAnywhere(imgData, snap.width, snap.height);
   if (detected && qrHit && qrHit.center) {
     detected = orientQuadUsingQr(detected, qrHit.center);
@@ -714,10 +827,10 @@ function captureManualFallback() {
   manualQuad = detected
     ? { tl: detected.tl, tr: detected.tr, bl: detected.bl, br: detected.br }
     : {
-        tl: { x: snap.width * 0.12, y: snap.height * 0.14 },
-        tr: { x: snap.width * 0.88, y: snap.height * 0.14 },
-        bl: { x: snap.width * 0.12, y: snap.height * 0.86 },
-        br: { x: snap.width * 0.88, y: snap.height * 0.86 }
+        tl: { x: snap.width * 0.10, y: snap.height * 0.12 },
+        tr: { x: snap.width * 0.90, y: snap.height * 0.12 },
+        bl: { x: snap.width * 0.10, y: snap.height * 0.88 },
+        br: { x: snap.width * 0.90, y: snap.height * 0.88 }
       };
 
   showManualFallbackEditor();
@@ -793,7 +906,7 @@ function applyManualQuadWarp() {
     capturedImage = img;
     rescanCapturedImage();
   };
-  img.src = warpedCanvas.toDataURL("image/jpeg", 0.94);
+  img.src = warpedCanvas.toDataURL("image/jpeg", 0.95);
 }
 
 function initManualQuadDragHandlers() {
@@ -856,7 +969,51 @@ function initManualQuadDragHandlers() {
   window.addEventListener("touchend", onUp);
 }
 
-/* ==================== CELL-CENTER BUBBLE OMR SCANNER ==================== */
+/* ==================== MASTER TEMPLATE OMR BUBBLE ENGINE ==================== */
+function buildAdaptiveLuma(imgData, w, h) {
+  const raw = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+    raw[p] = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+  }
+
+  const blockSize = 24;
+  const bw = Math.max(1, Math.ceil(w / blockSize));
+  const bh = Math.max(1, Math.ceil(h / blockSize));
+  const blockMax = new Float32Array(bw * bh).fill(255);
+
+  for (let by = 0; by < bh; by++) {
+    for (let bx = 0; bx < bw; bx++) {
+      let maxVal = 0;
+      const yStart = by * blockSize;
+      const yEnd = Math.min(h, yStart + blockSize);
+      const xStart = bx * blockSize;
+      const xEnd = Math.min(w, xStart + blockSize);
+      for (let y = yStart; y < yEnd; y += 2) {
+        const rowOff = y * w;
+        for (let x = xStart; x < xEnd; x += 2) {
+          const v = raw[rowOff + x];
+          if (v > maxVal) maxVal = v;
+        }
+      }
+      blockMax[by * bw + bx] = maxVal || 255;
+    }
+  }
+
+  const norm = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const by = Math.min(bh - 1, Math.floor(y / blockSize));
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      const bx = Math.min(bw - 1, Math.floor(x / blockSize));
+      const bg = blockMax[by * bw + bx];
+      const scale = bg > 40 ? 240 / bg : 1;
+      norm[rowOff + x] = Math.max(0, Math.min(255, raw[rowOff + x] * scale));
+    }
+  }
+
+  return norm;
+}
+
 function sampleDiskLuma(luma, w, h, cx, cy, radius) {
   const x0 = Math.max(0, Math.floor(cx - radius));
   const x1 = Math.min(w - 1, Math.ceil(cx + radius));
@@ -877,7 +1034,32 @@ function sampleDiskLuma(luma, w, h, cx, cy, radius) {
       }
     }
   }
-  return count > 0 ? sum / count : 255;
+  return count > 0 ? sum / count : 240;
+}
+
+function sampleAnnulusLuma(luma, w, h, cx, cy, innerR, outerR) {
+  const x0 = Math.max(0, Math.floor(cx - outerR));
+  const x1 = Math.min(w - 1, Math.ceil(cx + outerR));
+  const y0 = Math.max(0, Math.floor(cy - outerR));
+  const y1 = Math.min(h - 1, Math.ceil(cy + outerR));
+  const in2 = innerR * innerR;
+  const out2 = outerR * outerR;
+
+  let sum = 0;
+  let count = 0;
+  for (let y = y0; y <= y1; y++) {
+    const dy = y - cy;
+    const rowOff = y * w;
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= in2 && d2 <= out2) {
+        sum += luma[rowOff + x];
+        count++;
+      }
+    }
+  }
+  return count > 0 ? sum / count : 240;
 }
 
 function computeExpectedBubbleCenters(numItems, w, h) {
@@ -885,19 +1067,22 @@ function computeExpectedBubbleCenters(numItems, w, h) {
   const numCols = colSizes.length;
   const maxRows = Math.max(...colSizes, 1);
 
-  const gridLeft = w * 0.085;
-  const gridRight = w * 0.915;
-  const gridTop = h * 0.135;
-  const gridBottom = h * 0.915;
+  const gridLeft = w * MASTER_TEMPLATE.gridLeft;
+  const gridRight = w * MASTER_TEMPLATE.gridRight;
+  const gridTop = h * MASTER_TEMPLATE.gridTop;
+  const gridBottom = h * MASTER_TEMPLATE.gridBottom;
 
-  const colGap = numCols > 1 ? w * 0.025 : 0;
+  const colGap = numCols > 1 ? w * MASTER_TEMPLATE.colGapRatio : 0;
   const totalColW = (gridRight - gridLeft - colGap * (numCols - 1)) / numCols;
 
-  const numLabelW = totalColW * 0.17;
-  const choicesW = totalColW * 0.81;
+  const numLabelW = totalColW * MASTER_TEMPLATE.numColRatio;
+  const choicesW = totalColW - numLabelW;
   const choicePitch = choicesW / 5;
-  const rowHeight = (gridBottom - gridTop) / (maxRows + 0.6);
-  const bubbleRadius = Math.max(6, Math.min(choicePitch * 0.34, rowHeight * 0.34));
+
+  const headerH = (gridBottom - gridTop) * MASTER_TEMPLATE.headerHeightRatio;
+  const bodyTop = gridTop + headerH;
+  const rowPitch = (gridBottom - bodyTop) / maxRows;
+  const bubbleRadius = Math.max(6, Math.min(choicePitch * 0.34, rowPitch * 0.34));
 
   const itemsMap = new Map();
   let qNum = 1;
@@ -909,7 +1094,7 @@ function computeExpectedBubbleCenters(numItems, w, h) {
 
     for (let r = 0; r < rowsInCol && qNum <= numItems; r++) {
       const currentQ = qNum++;
-      const cy = gridTop + (r + 0.75) * rowHeight;
+      const cy = bodyTop + (r + 0.5) * rowPitch;
       const bubbles = CHOICES.map((letter, idx) => ({
         letter,
         cx: choicesStartX + idx * choicePitch,
@@ -937,16 +1122,16 @@ function rescanCapturedImage() {
   const w = canvas.width;
   const h = canvas.height;
 
-  const luma = new Float32Array(w * h);
-  for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
-    luma[p] = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
-  }
+  const luma = buildAdaptiveLuma(imgData, w, h);
+  const sensitivity = Math.max(25, Math.min(90, parseInt(document.getElementById("contrastInput").value, 10) || 48));
+  const shadeDeltaReq = Math.max(14, sensitivity * 0.52);
 
-  const contrastReq = parseInt(document.getElementById("contrastInput").value, 10) || 48;
   clearAllAnswers();
 
   const { itemsMap, bubbleRadius } = computeExpectedBubbleCenters(keyObj.numItems, w, h);
-  const innerR = Math.max(4, bubbleRadius * 0.55);
+  const coreR = Math.max(3.5, bubbleRadius * 0.45);
+  const ringInR = bubbleRadius * 0.85;
+  const ringOutR = bubbleRadius * 1.25;
 
   let validCount = 0;
   let mistakeCount = 0;
@@ -955,24 +1140,30 @@ function rescanCapturedImage() {
     const rowBubbles = itemsMap.get(q);
     if (!rowBubbles) continue;
 
-    const sampled = rowBubbles.map(b => ({
-      ...b,
-      luma: sampleDiskLuma(luma, w, h, b.cx, b.cy, innerR)
-    }));
+    const sampled = rowBubbles.map(b => {
+      const coreLuma = sampleDiskLuma(luma, w, h, b.cx, b.cy, coreR);
+      const surroundLuma = sampleAnnulusLuma(luma, w, h, b.cx, b.cy, ringInR, ringOutR);
+      const localDrop = surroundLuma - coreLuma;
+      return { ...b, coreLuma, surroundLuma, localDrop };
+    });
 
-    const baselineLuma = median(sampled.map(s => s.luma));
-    const threshold = baselineLuma - contrastReq * 0.72;
-    const shaded = sampled.filter(s => s.luma < threshold);
+    const rowMedianDrop = median(sampled.map(s => s.localDrop));
+    const shaded = sampled.filter(s =>
+      s.localDrop >= shadeDeltaReq &&
+      (s.localDrop - rowMedianDrop) >= Math.max(10, shadeDeltaReq * 0.42)
+    );
 
     if (shaded.length > 1) {
       setRowState(q, shaded.map(s => s.letter), true);
       mistakeCount++;
 
       shaded.forEach(s => {
+        ctx.fillStyle = "rgba(220, 38, 38, 0.28)";
         ctx.strokeStyle = "#dc2626";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(s.cx, s.cy, bubbleRadius + 2.5, 0, Math.PI * 2);
+        ctx.arc(s.cx, s.cy, Math.max(4, bubbleRadius * 0.72), 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       });
     } else if (shaded.length === 1) {
@@ -980,21 +1171,24 @@ function rescanCapturedImage() {
       setAnswer(q, hit.letter);
       validCount++;
 
+      ctx.fillStyle = "rgba(22, 163, 74, 0.26)";
       ctx.strokeStyle = "#16a34a";
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(hit.cx, hit.cy, bubbleRadius + 2.5, 0, Math.PI * 2);
+      ctx.arc(hit.cx, hit.cy, Math.max(4, bubbleRadius * 0.72), 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     }
   }
 
+  const unansweredCount = Math.max(0, keyObj.numItems - validCount - mistakeCount);
   document.getElementById("scanStatus").innerText =
-    `Cell-center scan complete (720×900): ${validCount} single-shaded items (green) and ${mistakeCount} multi-shaded mistakes (red) out of ${keyObj.numItems} items.`;
+    `Scan complete: ${validCount} detected (green), ${unansweredCount} unanswered, ${mistakeCount} multi-shaded (red) out of ${keyObj.numItems} items.`;
 }
 
 function computeLocalScore(keyObj, answers) {
-  const total = keyObj.numItems;
-  const keyArr = Array.isArray(keyObj.answers) ? keyObj.answers : [];
+  const total = Number(keyObj.numItems) || 0;
+  const keyArr = normalizeAnswersArray(keyObj.answers, total);
   let score = 0;
   for (let i = 0; i < total; i++) {
     const expected = String(keyArr[i] || "").trim().toUpperCase();
@@ -1196,4 +1390,4 @@ async function initScannerPage() {
 }
 
 window.addEventListener("beforeunload", stopCamera);
-window.addEventListener("DOMContentLoaded", initScannerPage);
+window.addEventListener("DOMContentLoaded", initScannerPage);h
