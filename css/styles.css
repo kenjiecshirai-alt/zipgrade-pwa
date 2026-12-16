@@ -145,7 +145,7 @@ button.warn { background: var(--warn); }
 }
 .opt-chip-btn {
   flex: 1;
-  min-width: 100px;
+  min-width: 120px;
   background: #fff;
   color: var(--text);
   border: 1.5px solid var(--border);
