@@ -82,12 +82,12 @@
 
     <div class="row" style="margin-top: 10px; align-items: center;">
       <div class="col">
-        <label for="contrastInput" style="margin-top:0;">Shade Contrast Cutoff (25–90)</label>
+        <label for="contrastInput" style="margin-top:0;">Shade Sensitivity (25–90)</label>
         <input type="number" id="contrastInput" min="25" max="90" value="48" onchange="rescanCapturedImage()">
       </div>
       <div class="col">
         <div class="hint">
-          Perspective-warps the 4 corner markers to a <strong>720×900</strong> grid and samples each <strong>A–E bubble interior</strong> directly—ignoring numbers, ticks, and empty outlines.
+          Perspective-warps the 4 corner markers into the master grid and compares each <strong>A–E bubble interior</strong> against its surrounding ring—ignoring printed letters, outlines, and uneven lighting.
         </div>
       </div>
     </div>
@@ -102,6 +102,11 @@
       <button type="button" class="secondary" style="padding:7px 12px; font-size:12px;" onclick="clearAllAnswers()">Clear All</button>
     </div>
     <div class="hint">Tap a bubble to toggle it, or type 1=A, 2=B, 3=C, 4=D, 5=E.</div>
+    <div class="hint" style="margin-top:8px; font-weight:700; color:#0f172a;">
+      Detected: <span id="detectedCountSpan">0</span> •
+      Unanswered: <span id="unansweredCountSpan">0</span> •
+      Multiple-Shaded: <span id="multiCountSpan">0</span>
+    </div>
     <div id="bubbleList" class="bubble-list"></div>
 
     <div class="row" style="margin-top:12px;">
