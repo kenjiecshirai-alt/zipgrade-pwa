@@ -1,14 +1,19 @@
 const WARP_W = 760;
 const WARP_H = 980;
 
-const MASTER_TEMPLATE = {
-  gridLeft: 0.055,
-  gridRight: 0.965,
-  gridTop: 0.085,
-  gridBottom: 0.965,
-  colGapRatio: 0.032,
-  numColRatio: 0.145,
-  headerHeightRatio: 0.055
+/* Master coordinate map in canonical WARP_W x WARP_H space.
+ * Represents the inner bubble matrix inside the 4 corner registration markers. */
+const MASTER_COORDINATE_MAP = {
+  frameLeftRatio: 0.068,
+  frameRightRatio: 0.952,
+  frameTopRatio: 0.088,
+  frameBottomRatio: 0.958,
+  columnGapRatio: 0.036,
+  questionLabelWidthRatio: 0.145,
+  columnHeaderHeightRatio: 0.052,
+  bubbleRadiusScale: 0.34,
+  minBubbleRadiusPx: 6.5,
+  maxBubbleRadiusPx: 14.5
 };
 
 let studentAnswers = {};
@@ -16,11 +21,15 @@ let mistakeItems = new Set();
 let lastDecodedQrRaw = "";
 
 let mediaStream = null;
-let capturedImage = null;
+let capturedWarpedCanvas = null;
+let capturedOriginalCanvas = null;
+let activeWarpQuad = null;
 let multiSheetWarps = [];
 let watchTimer = null;
 let alignedStreak = 0;
 let autoScanDone = false;
+let diagnosticEnabled = false;
+let lastBubbleDiagnostics = [];
 
 let rawSnapshotCanvas = null;
 let manualQuad = null;
@@ -29,6 +38,7 @@ let activeDragCorner = null;
 const workCanvas = document.createElement("canvas");
 const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
 
+/* ==================== QR KEY AUTO-MATCHING ==================== */
 function selectKeyByParsedQr(parsed) {
   const subjSel = document.getElementById("subjectSelect");
   const keySel = document.getElementById("keySelect");
@@ -78,6 +88,7 @@ function applyQrKeySelection(rawQrText) {
   selectKeyByParsedQr(parsed);
 }
 
+/* ==================== UI STATE & COUNTERS ==================== */
 function getActiveKey() {
   const subj = document.getElementById("subjectSelect").value;
   const testType = document.getElementById("keySelect").value;
@@ -135,11 +146,8 @@ function updateScanSummaryCounts() {
   let multi = 0;
 
   for (let q = 1; q <= total; q++) {
-    if (mistakeItems.has(q)) {
-      multi++;
-    } else if (studentAnswers[q]) {
-      detected++;
-    }
+    if (mistakeItems.has(q)) multi++;
+    else if (studentAnswers[q]) detected++;
   }
   const unanswered = Math.max(0, total - detected - multi);
 
@@ -177,7 +185,7 @@ function onKeyChange() {
   }
 
   updateScanSummaryCounts();
-  if (capturedImage) rescanCapturedImage();
+  if (capturedWarpedCanvas) rescanCapturedImage();
 }
 
 function setRowState(q, shadedLetters, isMistake) {
@@ -245,144 +253,7 @@ function clearAllAnswers() {
   updateScanSummaryCounts();
 }
 
-/* ==================== CAMERA & PERSPECTIVE WARP ==================== */
-async function startCamera() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    return alert("Camera access is not supported in this browser context.");
-  }
-  try {
-    stopCamera();
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1600 },
-        height: { ideal: 1200 }
-      },
-      audio: false
-    });
-    const video = document.getElementById("cameraVideo");
-    video.srcObject = mediaStream;
-    await video.play();
-
-    autoScanDone = false;
-    alignedStreak = 0;
-    lastDecodedQrRaw = "";
-    hideManualFallback();
-    document.getElementById("manualSnapBtn").disabled = false;
-    document.getElementById("rearmAutoBtn").disabled = false;
-    document.getElementById("stopCamBtn").disabled = false;
-    document.getElementById("autoBadge").innerText = "Scanning frame for 4 corner markers + QR...";
-    document.getElementById("scanStatus").innerText =
-      "Perspective auto-scanner active: supports single sheets and A4 4-up sheets at any angle.";
-
-    watchTimer = setInterval(checkCornersAndAutoScan, 180);
-  } catch (err) {
-    alert("Unable to open camera: " + err.message + ". Check browser camera permissions and HTTPS.");
-  }
-}
-
-function rearmAutoScan() {
-  autoScanDone = false;
-  alignedStreak = 0;
-  lastDecodedQrRaw = "";
-  multiSheetWarps = [];
-  hideManualFallback();
-  clearLiveOverlay();
-  document.getElementById("autoBadge").innerText = "Scanning frame for 4 corner markers + QR...";
-}
-
-function stopCamera() {
-  if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
-  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-  alignedStreak = 0;
-  clearLiveOverlay();
-  document.getElementById("manualSnapBtn").disabled = true;
-  document.getElementById("rearmAutoBtn").disabled = true;
-  document.getElementById("stopCamBtn").disabled = true;
-  document.getElementById("autoBadge").innerText = "Camera stopped";
-}
-
-function clearLiveOverlay() {
-  const oc = document.getElementById("liveOverlayCanvas");
-  if (!oc) return;
-  oc.getContext("2d").clearRect(0, 0, oc.width, oc.height);
-}
-
-function drawLiveDetectionOverlay(quad, locked) {
-  const oc = document.getElementById("liveOverlayCanvas");
-  const video = document.getElementById("cameraVideo");
-  if (!oc || !video.videoWidth) return;
-
-  const rect = video.getBoundingClientRect();
-  oc.width = Math.max(1, Math.round(rect.width));
-  oc.height = Math.max(1, Math.round(rect.height));
-  const ctx = oc.getContext("2d");
-  ctx.clearRect(0, 0, oc.width, oc.height);
-  if (!quad) return;
-
-  const videoAspect = video.videoWidth / video.videoHeight;
-  const boxAspect = oc.width / oc.height;
-  let renderW, renderH, offsetX, offsetY;
-  if (videoAspect > boxAspect) {
-    renderH = oc.height;
-    renderW = renderH * videoAspect;
-    offsetX = (oc.width - renderW) / 2;
-    offsetY = 0;
-  } else {
-    renderW = oc.width;
-    renderH = renderW / videoAspect;
-    offsetX = 0;
-    offsetY = (oc.height - renderH) / 2;
-  }
-
-  const mapPt = (pt) => ({
-    x: (pt.x / workCanvas.width) * renderW + offsetX,
-    y: (pt.y / workCanvas.height) * renderH + offsetY
-  });
-
-  const tl = mapPt(quad.tl);
-  const tr = mapPt(quad.tr);
-  const br = mapPt(quad.br);
-  const bl = mapPt(quad.bl);
-
-  ctx.strokeStyle = locked ? "#22c55e" : "#38bdf8";
-  ctx.lineWidth = locked ? 3.5 : 2.5;
-  ctx.fillStyle = locked ? "rgba(34, 197, 94, 0.14)" : "rgba(56, 189, 248, 0.10)";
-  ctx.beginPath();
-  ctx.moveTo(tl.x, tl.y);
-  ctx.lineTo(tr.x, tr.y);
-  ctx.lineTo(br.x, br.y);
-  ctx.lineTo(bl.x, bl.y);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  [tl, tr, bl, br].forEach(pt => {
-    ctx.fillStyle = locked ? "#16a34a" : "#0284c7";
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  });
-}
-
-function decodeQrWithLocation(canvasEl) {
-  if (typeof jsQR !== "function") return null;
-  const w = canvasEl.width;
-  const h = canvasEl.height;
-  const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
-  const frame = ctx.getImageData(0, 0, w, h);
-  const code = jsQR(frame.data, w, h, { inversionAttempts: "attemptBoth" });
-  if (!code || !code.data) return null;
-
-  const loc = code.location;
-  const cx = (loc.topLeftCorner.x + loc.topRightCorner.x + loc.bottomRightCorner.x + loc.bottomLeftCorner.x) / 4;
-  const cy = (loc.topLeftCorner.y + loc.topRightCorner.y + loc.bottomRightCorner.y + loc.bottomLeftCorner.y) / 4;
-  return { data: code.data, center: { x: cx, y: cy } };
-}
-
+/* ==================== 1. FOUR-CORNER REGISTRATION & VALIDATION ==================== */
 function buildLumaBuffer(imgData, w, h) {
   const luma = new Float32Array(w * h);
   let sum = 0;
@@ -395,11 +266,11 @@ function buildLumaBuffer(imgData, w, h) {
 }
 
 function findCornerCandidatesInRegion(luma, w, h, rx0, ry0, rx1, ry1, avgLuma) {
-  const darkCutoff = Math.max(45, Math.min(132, avgLuma * 0.55));
+  const darkCutoff = Math.max(42, Math.min(135, avgLuma * 0.56));
   const visited = new Uint8Array(w * h);
   const regArea = Math.max(100, (rx1 - rx0) * (ry1 - ry0));
-  const minArea = Math.max(24, Math.round(regArea * 0.00018));
-  const maxArea = Math.max(minArea + 50, Math.round(regArea * 0.018));
+  const minArea = Math.max(20, Math.round(regArea * 0.00016));
+  const maxArea = Math.max(minArea + 60, Math.round(regArea * 0.022));
   const candidates = [];
 
   for (let y0 = Math.max(2, ry0); y0 < Math.min(h - 2, ry1); y0++) {
@@ -439,7 +310,8 @@ function findCornerCandidatesInRegion(luma, w, h, rx0, ry0, rx1, ry1, avgLuma) {
       const aspect = bw / bh;
       const fill = area / (bw * bh);
 
-      if (aspect >= 0.65 && aspect <= 1.52 && fill >= 0.66) {
+      /* Solid registration square check (rejects thin lines, text, and sparse QR patterns) */
+      if (aspect >= 0.62 && aspect <= 1.58 && fill >= 0.65) {
         const pad = Math.max(3, Math.round(Math.max(bw, bh) * 0.45));
         let ringSum = 0, ringCount = 0;
         for (let ry = Math.max(0, minY - pad); ry <= Math.min(h - 1, maxY + pad); ry += 2) {
@@ -450,7 +322,7 @@ function findCornerCandidatesInRegion(luma, w, h, rx0, ry0, rx1, ry1, avgLuma) {
           }
         }
         const ringLuma = ringCount ? ringSum / ringCount : 0;
-        if (ringLuma > darkCutoff + 22) {
+        if (ringLuma > darkCutoff + 20) {
           candidates.push({
             x: sumX / area,
             y: sumY / area,
@@ -465,6 +337,71 @@ function findCornerCandidatesInRegion(luma, w, h, rx0, ry0, rx1, ry1, avgLuma) {
   return candidates;
 }
 
+function isValidConvexQuad(tl, tr, br, bl, minW, minH) {
+  const pts = [tl, tr, br, bl];
+  for (const p of pts) {
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+  }
+
+  /* Consistent non-zero cross-product signs around the perimeter (convexity + no self-intersection) */
+  const cross = (a, b, c) => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+  const c0 = cross(tl, tr, br);
+  const c1 = cross(tr, br, bl);
+  const c2 = cross(br, bl, tl);
+  const c3 = cross(bl, tl, tr);
+  const signs = [c0, c1, c2, c3].map(v => Math.sign(v));
+  if (signs.some(s => s === 0)) return false;
+  const allPos = signs.every(s => s > 0);
+  const allNeg = signs.every(s => s < 0);
+  if (!allPos && !allNeg) return false;
+
+  const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+  const botW = Math.hypot(br.x - bl.x, br.y - bl.y);
+  const leftH = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+  const rightH = Math.hypot(br.x - tr.x, br.y - tr.y);
+  const diag1 = Math.hypot(br.x - tl.x, br.y - tl.y);
+  const diag2 = Math.hypot(tr.x - bl.x, tr.y - bl.y);
+
+  const avgW = (topW + botW) / 2;
+  const avgH = (leftH + rightH) / 2;
+  if (avgW < minW || avgH < minH) return false;
+  if (diag1 < minW * 0.8 || diag2 < minW * 0.8) return false;
+
+  const wRatio = Math.min(topW, botW) / Math.max(topW, botW);
+  const hRatio = Math.min(leftH, rightH) / Math.max(leftH, rightH);
+  const aspect = avgW / avgH;
+
+  return wRatio >= 0.65 && hRatio >= 0.65 && aspect >= 0.42 && aspect <= 1.45;
+}
+
+function orderCornersClockwiseFromTopLeft(pts) {
+  /* Sort into [TL, TR, BR, BL] using centroid angle & diagonal sums */
+  const cx = pts.reduce((acc, p) => acc + p.x, 0) / pts.length;
+  const cy = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
+
+  const sorted = [...pts].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+  /* Clockwise from top-left: start at point with smallest (x + y) */
+  let startIdx = 0;
+  let bestSum = Infinity;
+  for (let i = 0; i < sorted.length; i++) {
+    const s = sorted[i].x + sorted[i].y;
+    if (s < bestSum) {
+      bestSum = s;
+      startIdx = i;
+    }
+  }
+  const ordered = [];
+  for (let i = 0; i < 4; i++) {
+    ordered.push(sorted[(startIdx + i) % 4]);
+  }
+  return {
+    tl: { x: ordered[0].x, y: ordered[0].y },
+    tr: { x: ordered[1].x, y: ordered[1].y },
+    br: { x: ordered[2].x, y: ordered[2].y },
+    bl: { x: ordered[3].x, y: ordered[3].y }
+  };
+}
+
 function assembleQuadFromCandidates(candidates, minW, minH, allowThreeCorners = true) {
   if (!candidates || candidates.length < (allowThreeCorners ? 3 : 4)) return null;
 
@@ -473,7 +410,7 @@ function assembleQuadFromCandidates(candidates, minW, minH, allowThreeCorners = 
 
   for (let i = 0; i < candidates.length; i++) {
     const refSize = candidates[i].size;
-    const group = candidates.filter(c => Math.abs(c.size - refSize) <= refSize * 0.5);
+    const group = candidates.filter(c => Math.abs(c.size - refSize) <= refSize * 0.55);
     if (group.length < (allowThreeCorners ? 3 : 4)) continue;
 
     let tl = null, tr = null, bl = null, br = null;
@@ -505,31 +442,20 @@ function assembleQuadFromCandidates(candidates, minW, minH, allowThreeCorners = 
       }
     }
 
-    const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
-    const botW = Math.hypot(br.x - bl.x, br.y - bl.y);
-    const leftH = Math.hypot(bl.x - tl.x, bl.y - tl.y);
-    const rightH = Math.hypot(br.x - tr.x, br.y - tr.y);
+    const ordered = orderCornersClockwiseFromTopLeft([tl, tr, br, bl]);
+    if (!isValidConvexQuad(ordered.tl, ordered.tr, ordered.br, ordered.bl, minW, minH)) {
+      continue;
+    }
 
-    const avgW = (topW + botW) / 2;
-    const avgH = (leftH + rightH) / 2;
-    if (avgW < minW || avgH < minH) continue;
-
-    const wRatio = Math.min(topW, botW) / Math.max(topW, botW);
-    const hRatio = Math.min(leftH, rightH) / Math.max(leftH, rightH);
-    const aspect = avgW / avgH;
-
-    if (wRatio < 0.72 || hRatio < 0.72 || aspect < 0.45 || aspect > 1.35) continue;
-
-    const quadArea = avgW * avgH;
-    const score = quadArea * (inferredCount === 0 ? 1.25 : 0.85);
+    const area = Math.hypot(ordered.tr.x - ordered.tl.x, ordered.tr.y - ordered.tl.y) *
+                 Math.hypot(ordered.bl.x - ordered.tl.x, ordered.bl.y - ordered.tl.y);
+    const score = area * (inferredCount === 0 ? 1.25 : 0.8);
     if (score > bestScore) {
       bestScore = score;
       bestQuad = {
-        tl: { x: tl.x, y: tl.y },
-        tr: { x: tr.x, y: tr.y },
-        bl: { x: bl.x, y: bl.y },
-        br: { x: br.x, y: br.y },
-        inferredCount
+        ...ordered,
+        inferredCount,
+        valid: true
       };
     }
   }
@@ -540,7 +466,7 @@ function assembleQuadFromCandidates(candidates, minW, minH, allowThreeCorners = 
 function findSheetQuadAnywhere(imgData, w, h) {
   const { luma, avgLuma } = buildLumaBuffer(imgData, w, h);
   const candidates = findCornerCandidatesInRegion(luma, w, h, 2, 2, w - 2, h - 2, avgLuma);
-  return assembleQuadFromCandidates(candidates, w * 0.22, h * 0.25, true);
+  return assembleQuadFromCandidates(candidates, w * 0.20, h * 0.22, true);
 }
 
 function findFourUpSheetQuads(imgData, w, h) {
@@ -560,11 +486,26 @@ function findFourUpSheetQuads(imgData, w, h) {
   const found = [];
   for (const q of quadrants) {
     const qCand = allCandidates.filter(c => c.x >= q.x0 && c.x <= q.x1 && c.y >= q.y0 && c.y <= q.y1);
-    const quad = assembleQuadFromCandidates(qCand, w * 0.14, h * 0.16, true);
+    const quad = assembleQuadFromCandidates(qCand, w * 0.14, h * 0.15, true);
     if (quad) found.push({ slot: q.name, quad });
   }
 
   return found.length >= 3 ? found : [];
+}
+
+function decodeQrWithLocation(canvasEl) {
+  if (typeof jsQR !== "function") return null;
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
+  const frame = ctx.getImageData(0, 0, w, h);
+  const code = jsQR(frame.data, w, h, { inversionAttempts: "attemptBoth" });
+  if (!code || !code.data) return null;
+
+  const loc = code.location;
+  const cx = (loc.topLeftCorner.x + loc.topRightCorner.x + loc.bottomRightCorner.x + loc.bottomLeftCorner.x) / 4;
+  const cy = (loc.topLeftCorner.y + loc.topRightCorner.y + loc.bottomRightCorner.y + loc.bottomLeftCorner.y) / 4;
+  return { data: code.data, center: { x: cx, y: cy } };
 }
 
 function orientQuadUsingQr(quad, qrCenter) {
@@ -578,13 +519,19 @@ function orientQuadUsingQr(quad, qrCenter) {
   corners.sort((a, b) => a.d - b.d);
   const nearest = corners[0].key;
 
-  if (nearest === "tr") return quad;
-  if (nearest === "br") return { tl: quad.tr, tr: quad.br, br: quad.bl, bl: quad.tl, inferredCount: quad.inferredCount };
-  if (nearest === "bl") return { tl: quad.br, tr: quad.bl, br: quad.tl, bl: quad.tr, inferredCount: quad.inferredCount };
-  if (nearest === "tl") return { tl: quad.bl, tr: quad.tl, br: quad.tr, bl: quad.br, inferredCount: quad.inferredCount };
+  let rotated = null;
+  if (nearest === "tr") rotated = { tl: quad.tl, tr: quad.tr, br: quad.br, bl: quad.bl };
+  else if (nearest === "br") rotated = { tl: quad.tr, tr: quad.br, br: quad.bl, bl: quad.tl };
+  else if (nearest === "bl") rotated = { tl: quad.br, tr: quad.bl, br: quad.tl, bl: quad.tr };
+  else if (nearest === "tl") rotated = { tl: quad.bl, tr: quad.tl, br: quad.tr, bl: quad.br };
+
+  if (rotated && isValidConvexQuad(rotated.tl, rotated.tr, rotated.br, rotated.bl, 10, 10)) {
+    return { ...quad, ...rotated };
+  }
   return quad;
 }
 
+/* ==================== FOUR-POINT PERSPECTIVE HOMOGRAPHY ==================== */
 function computeHomographyFromCanonical(dstW, dstH, quad) {
   const src = [[0, 0], [dstW, 0], [dstW, dstH], [0, dstH]];
   const dst = [
@@ -692,6 +639,129 @@ function warpQuadToCanonicalCanvas(sourceCanvas, quad) {
   return outCanvas;
 }
 
+/* ==================== CAMERA STREAM & AUTO ALIGNMENT ==================== */
+async function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return alert("Camera access is not supported in this browser context.");
+  }
+  try {
+    stopCamera();
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1600 },
+        height: { ideal: 1200 }
+      },
+      audio: false
+    });
+    const video = document.getElementById("cameraVideo");
+    video.srcObject = mediaStream;
+    await video.play();
+
+    autoScanDone = false;
+    alignedStreak = 0;
+    lastDecodedQrRaw = "";
+    hideManualFallback();
+    document.getElementById("manualSnapBtn").disabled = false;
+    document.getElementById("rearmAutoBtn").disabled = false;
+    document.getElementById("stopCamBtn").disabled = false;
+    document.getElementById("autoBadge").innerText = "Scanning frame for 4 corner markers + QR...";
+    document.getElementById("scanStatus").innerText =
+      "Perspective auto-scanner active: supports single sheets and 4-up sheets at any tilt or angle.";
+
+    watchTimer = setInterval(checkCornersAndAutoScan, 180);
+  } catch (err) {
+    alert("Unable to open camera: " + err.message + ". Check browser camera permissions and HTTPS.");
+  }
+}
+
+function rearmAutoScan() {
+  autoScanDone = false;
+  alignedStreak = 0;
+  lastDecodedQrRaw = "";
+  multiSheetWarps = [];
+  hideManualFallback();
+  clearLiveOverlay();
+  document.getElementById("autoBadge").innerText = "Scanning frame for 4 corner markers + QR...";
+}
+
+function stopCamera() {
+  if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  alignedStreak = 0;
+  clearLiveOverlay();
+  document.getElementById("manualSnapBtn").disabled = true;
+  document.getElementById("rearmAutoBtn").disabled = true;
+  document.getElementById("stopCamBtn").disabled = true;
+  document.getElementById("autoBadge").innerText = "Camera stopped";
+}
+
+function clearLiveOverlay() {
+  const oc = document.getElementById("liveOverlayCanvas");
+  if (!oc) return;
+  oc.getContext("2d").clearRect(0, 0, oc.width, oc.height);
+}
+
+function drawLiveDetectionOverlay(quad, locked) {
+  const oc = document.getElementById("liveOverlayCanvas");
+  const video = document.getElementById("cameraVideo");
+  if (!oc || !video.videoWidth) return;
+
+  const rect = video.getBoundingClientRect();
+  oc.width = Math.max(1, Math.round(rect.width));
+  oc.height = Math.max(1, Math.round(rect.height));
+  const ctx = oc.getContext("2d");
+  ctx.clearRect(0, 0, oc.width, oc.height);
+  if (!quad) return;
+
+  const videoAspect = video.videoWidth / video.videoHeight;
+  const boxAspect = oc.width / oc.height;
+  let renderW, renderH, offsetX, offsetY;
+  if (videoAspect > boxAspect) {
+    renderH = oc.height;
+    renderW = renderH * videoAspect;
+    offsetX = (oc.width - renderW) / 2;
+    offsetY = 0;
+  } else {
+    renderW = oc.width;
+    renderH = renderW / videoAspect;
+    offsetX = 0;
+    offsetY = (oc.height - renderH) / 2;
+  }
+
+  const mapPt = (pt) => ({
+    x: (pt.x / workCanvas.width) * renderW + offsetX,
+    y: (pt.y / workCanvas.height) * renderH + offsetY
+  });
+
+  const tl = mapPt(quad.tl);
+  const tr = mapPt(quad.tr);
+  const br = mapPt(quad.br);
+  const bl = mapPt(quad.bl);
+
+  ctx.strokeStyle = locked ? "#22c55e" : "#38bdf8";
+  ctx.lineWidth = locked ? 3.5 : 2.5;
+  ctx.fillStyle = locked ? "rgba(34, 197, 94, 0.14)" : "rgba(56, 189, 248, 0.10)";
+  ctx.beginPath();
+  ctx.moveTo(tl.x, tl.y);
+  ctx.lineTo(tr.x, tr.y);
+  ctx.lineTo(br.x, br.y);
+  ctx.lineTo(bl.x, bl.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  [tl, tr, br, bl].forEach(pt => {
+    ctx.fillStyle = locked ? "#16a34a" : "#0284c7";
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
 function checkCornersAndAutoScan() {
   if (autoScanDone || !mediaStream) return;
   const video = document.getElementById("cameraVideo");
@@ -717,10 +787,10 @@ function checkCornersAndAutoScan() {
   if (fourUpQuads.length >= 3 && keyObj) {
     alignedStreak++;
     drawLiveDetectionOverlay(fourUpQuads[0].quad, alignedStreak >= 2);
-    badge.innerText = `A4 4-Up (${fourUpQuads.length} sheets) locked (${alignedStreak}/3)...`;
+    badge.innerText = `4-Up (${fourUpQuads.length} sheets) locked (${alignedStreak}/3)...`;
     if (alignedStreak >= 3) {
       autoScanDone = true;
-      badge.innerText = "Warping & grading all detected sheets...";
+      badge.innerText = "Warping & grading...";
       captureAndWarpFrame(video, quad, fourUpQuads);
     }
   } else if (quad && keyObj) {
@@ -761,12 +831,20 @@ function captureAndWarpFrame(video, detectedWorkQuad, fourUpQuads = []) {
   } : null;
 
   rawSnapshotCanvas = snap;
+  capturedOriginalCanvas = snap;
   manualQuad = scaledQuad;
+  activeWarpQuad = scaledQuad;
   multiSheetWarps = [];
 
   if (fourUpQuads && fourUpQuads.length >= 3) {
     multiSheetWarps = fourUpQuads.map(entry => ({
       slot: entry.slot,
+      quad: {
+        tl: { x: entry.quad.tl.x * scale, y: entry.quad.tl.y * scale },
+        tr: { x: entry.quad.tr.x * scale, y: entry.quad.tr.y * scale },
+        bl: { x: entry.quad.bl.x * scale, y: entry.quad.bl.y * scale },
+        br: { x: entry.quad.br.x * scale, y: entry.quad.br.y * scale }
+      },
       canvas: warpQuadToCanonicalCanvas(snap, {
         tl: { x: entry.quad.tl.x * scale, y: entry.quad.tl.y * scale },
         tr: { x: entry.quad.tr.x * scale, y: entry.quad.tr.y * scale },
@@ -780,15 +858,15 @@ function captureAndWarpFrame(video, detectedWorkQuad, fourUpQuads = []) {
     ? multiSheetWarps[0].canvas
     : warpQuadToCanonicalCanvas(snap, scaledQuad);
 
-  const img = new Image();
-  img.onload = () => {
-    capturedImage = img;
-    rescanCapturedImage();
-    document.getElementById("autoBadge").innerText = multiSheetWarps.length
-      ? `Scanned A4 4-Up (${multiSheetWarps.length} sheets)! Tap 'Scan Another Sheet' next.`
-      : "Scanned! Tap 'Scan Another Sheet' for next paper";
-  };
-  img.src = primaryCanvas.toDataURL("image/jpeg", 0.95);
+  if (multiSheetWarps.length) {
+    activeWarpQuad = multiSheetWarps[0].quad;
+  }
+
+  capturedWarpedCanvas = primaryCanvas;
+  rescanCapturedImage();
+  document.getElementById("autoBadge").innerText = multiSheetWarps.length
+    ? `Scanned 4-Up (${multiSheetWarps.length} sheets)! Tap 'Scan Another Sheet' next.`
+    : "Scanned! Tap 'Scan Another Sheet' for next paper";
 }
 
 /* ==================== MANUAL / GUIDED FALLBACK CAPTURE ==================== */
@@ -804,6 +882,7 @@ function captureManualFallback() {
   sCtx.drawImage(video, 0, 0, snap.width, snap.height);
 
   rawSnapshotCanvas = snap;
+  capturedOriginalCanvas = snap;
 
   const qrHit = decodeQrWithLocation(snap);
   if (qrHit && qrHit.data) applyQrKeySelection(qrHit.data);
@@ -813,6 +892,7 @@ function captureManualFallback() {
   if (fourUpQuads.length >= 3) {
     multiSheetWarps = fourUpQuads.map(entry => ({
       slot: entry.slot,
+      quad: entry.quad,
       canvas: warpQuadToCanonicalCanvas(snap, entry.quad)
     }));
   } else {
@@ -825,19 +905,24 @@ function captureManualFallback() {
   }
 
   manualQuad = detected
-    ? { tl: detected.tl, tr: detected.tr, bl: detected.bl, br: detected.br }
+    ? { tl: detected.tl, tr: detected.tr, br: detected.br, bl: detected.bl }
     : {
         tl: { x: snap.width * 0.10, y: snap.height * 0.12 },
         tr: { x: snap.width * 0.90, y: snap.height * 0.12 },
-        bl: { x: snap.width * 0.10, y: snap.height * 0.88 },
-        br: { x: snap.width * 0.90, y: snap.height * 0.88 }
+        br: { x: snap.width * 0.90, y: snap.height * 0.88 },
+        bl: { x: snap.width * 0.10, y: snap.height * 0.88 }
       };
 
   showManualFallbackEditor();
   applyManualQuadWarp();
+
+  if (!detected) {
+    document.getElementById("scanStatus").innerText =
+      "Alignment warning: automatic 4-corner detection was uncertain. Drag the 4 corner markers onto the black squares and tap Re-Warp & Grade.";
+  }
   document.getElementById("autoBadge").innerText = detected
     ? "Captured & auto-warped! Adjust corners below if needed."
-    : "Captured — drag the 4 corner circles onto the black squares, then tap Re-Warp & Grade.";
+    : "Alignment warning — drag the 4 corner circles onto the black squares.";
 }
 
 function showManualFallbackEditor() {
@@ -857,10 +942,12 @@ function renderManualQuadCanvas() {
   const ctx = mc.getContext("2d");
   ctx.drawImage(rawSnapshotCanvas, 0, 0);
 
-  const { tl, tr, bl, br } = manualQuad;
-  ctx.strokeStyle = "#22c55e";
+  const { tl, tr, br, bl } = manualQuad;
+  const valid = isValidConvexQuad(tl, tr, br, bl, 10, 10);
+
+  ctx.strokeStyle = valid ? "#22c55e" : "#ef4444";
   ctx.lineWidth = Math.max(3, mc.width * 0.004);
-  ctx.fillStyle = "rgba(34, 197, 94, 0.12)";
+  ctx.fillStyle = valid ? "rgba(34, 197, 94, 0.12)" : "rgba(239, 68, 68, 0.14)";
   ctx.beginPath();
   ctx.moveTo(tl.x, tl.y);
   ctx.lineTo(tr.x, tr.y);
@@ -874,8 +961,8 @@ function renderManualQuadCanvas() {
   [
     { key: "tl", pt: tl, label: "TL" },
     { key: "tr", pt: tr, label: "TR" },
-    { key: "bl", pt: bl, label: "BL" },
-    { key: "br", pt: br, label: "BR" }
+    { key: "br", pt: br, label: "BR" },
+    { key: "bl", pt: bl, label: "BL" }
   ].forEach(c => {
     ctx.fillStyle = activeDragCorner === c.key ? "#f59e0b" : "#2563eb";
     ctx.beginPath();
@@ -897,16 +984,26 @@ function applyManualQuadWarp() {
   if (!rawSnapshotCanvas || !manualQuad) return;
   renderManualQuadCanvas();
 
-  const warpedCanvas = warpQuadToCanonicalCanvas(rawSnapshotCanvas, manualQuad);
+  if (!isValidConvexQuad(manualQuad.tl, manualQuad.tr, manualQuad.br, manualQuad.bl, 20, 20)) {
+    document.getElementById("scanStatus").innerText =
+      "Alignment warning: the 4 corner markers form an invalid or collapsed shape. Spread TL, TR, BR, and BL around the sheet corners.";
+    return;
+  }
+
+  activeWarpQuad = {
+    tl: { ...manualQuad.tl },
+    tr: { ...manualQuad.tr },
+    br: { ...manualQuad.br },
+    bl: { ...manualQuad.bl }
+  };
+  capturedOriginalCanvas = rawSnapshotCanvas;
+  const warpedCanvas = warpQuadToCanonicalCanvas(rawSnapshotCanvas, activeWarpQuad);
+
   const qrHit = decodeQrWithLocation(warpedCanvas);
   if (qrHit && qrHit.data) applyQrKeySelection(qrHit.data);
 
-  const img = new Image();
-  img.onload = () => {
-    capturedImage = img;
-    rescanCapturedImage();
-  };
-  img.src = warpedCanvas.toDataURL("image/jpeg", 0.95);
+  capturedWarpedCanvas = warpedCanvas;
+  rescanCapturedImage();
 }
 
 function initManualQuadDragHandlers() {
@@ -929,7 +1026,7 @@ function initManualQuadDragHandlers() {
     const hitDist = Math.max(36, mc.width * 0.06);
     let closest = null;
     let minD = Infinity;
-    ["tl", "tr", "bl", "br"].forEach(k => {
+    ["tl", "tr", "br", "bl"].forEach(k => {
       const d = Math.hypot(manualQuad[k].x - pos.x, manualQuad[k].y - pos.y);
       if (d < hitDist && d < minD) {
         minD = d;
@@ -969,7 +1066,69 @@ function initManualQuadDragHandlers() {
   window.addEventListener("touchend", onUp);
 }
 
-/* ==================== MASTER TEMPLATE OMR BUBBLE ENGINE ==================== */
+/* ==================== 2. MASTER COORDINATE MAP & BUBBLE RECOGNITION ==================== */
+function buildMasterBubbleMap(numItems, width = WARP_W, height = WARP_H) {
+  const colSizes = getColumnSizes(numItems);
+  const numCols = colSizes.length;
+  const maxRows = Math.max(...colSizes, 1);
+
+  const gridLeft = width * MASTER_COORDINATE_MAP.frameLeftRatio;
+  const gridRight = width * MASTER_COORDINATE_MAP.frameRightRatio;
+  const gridTop = height * MASTER_COORDINATE_MAP.frameTopRatio;
+  const gridBottom = height * MASTER_COORDINATE_MAP.frameBottomRatio;
+
+  const colGap = numCols > 1 ? width * MASTER_COORDINATE_MAP.columnGapRatio : 0;
+  const totalColW = (gridRight - gridLeft - colGap * (numCols - 1)) / numCols;
+
+  const numLabelW = totalColW * MASTER_COORDINATE_MAP.questionLabelWidthRatio;
+  const choicesW = totalColW - numLabelW;
+  const choicePitch = choicesW / 5;
+
+  const headerH = (gridBottom - gridTop) * MASTER_COORDINATE_MAP.columnHeaderHeightRatio;
+  const bodyTop = gridTop + headerH;
+  const rowPitch = (gridBottom - bodyTop) / maxRows;
+
+  const rawR = Math.min(choicePitch, rowPitch) * MASTER_COORDINATE_MAP.bubbleRadiusScale;
+  const bubbleRadius = Math.max(
+    MASTER_COORDINATE_MAP.minBubbleRadiusPx,
+    Math.min(MASTER_COORDINATE_MAP.maxBubbleRadiusPx, rawR)
+  );
+
+  const itemsMap = new Map();
+  let qNum = 1;
+
+  for (let c = 0; c < numCols; c++) {
+    const colLeft = gridLeft + c * (totalColW + colGap);
+    const choicesStartX = colLeft + numLabelW + choicePitch * 0.5;
+    const rowsInCol = colSizes[c];
+
+    for (let r = 0; r < rowsInCol && qNum <= numItems; r++) {
+      const currentQ = qNum++;
+      const cy = bodyTop + (r + 0.5) * rowPitch;
+      const bubbles = CHOICES.map((letter, idx) => ({
+        question: currentQ,
+        letter,
+        choiceIndex: idx,
+        cx: choicesStartX + idx * choicePitch,
+        cy,
+        r: bubbleRadius,
+        interiorR: Math.max(3.5, bubbleRadius * 0.46),
+        ringInnerR: bubbleRadius * 0.88,
+        ringOuterR: bubbleRadius * 1.28
+      }));
+      itemsMap.set(currentQ, bubbles);
+    }
+  }
+
+  return {
+    width,
+    height,
+    numItems,
+    bubbleRadius,
+    itemsMap
+  };
+}
+
 function buildAdaptiveLuma(imgData, w, h) {
   const raw = new Float32Array(w * h);
   for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
@@ -1014,27 +1173,34 @@ function buildAdaptiveLuma(imgData, w, h) {
   return norm;
 }
 
-function sampleDiskLuma(luma, w, h, cx, cy, radius) {
-  const x0 = Math.max(0, Math.floor(cx - radius));
-  const x1 = Math.min(w - 1, Math.ceil(cx + radius));
-  const y0 = Math.max(0, Math.floor(cy - radius));
-  const y1 = Math.min(h - 1, Math.ceil(cy + radius));
-  const r2 = radius * radius;
+function sampleInteriorMetrics(luma, w, h, cx, cy, interiorR, darkCutoff) {
+  const x0 = Math.max(0, Math.floor(cx - interiorR));
+  const x1 = Math.min(w - 1, Math.ceil(cx + interiorR));
+  const y0 = Math.max(0, Math.floor(cy - interiorR));
+  const y1 = Math.min(h - 1, Math.ceil(cy + interiorR));
+  const r2 = interiorR * interiorR;
 
   let sum = 0;
-  let count = 0;
+  let totalPixels = 0;
+  let darkPixels = 0;
+
   for (let y = y0; y <= y1; y++) {
     const dy = y - cy;
     const rowOff = y * w;
     for (let x = x0; x <= x1; x++) {
       const dx = x - cx;
       if (dx * dx + dy * dy <= r2) {
-        sum += luma[rowOff + x];
-        count++;
+        const val = luma[rowOff + x];
+        sum += val;
+        totalPixels++;
+        if (val < darkCutoff) darkPixels++;
       }
     }
   }
-  return count > 0 ? sum / count : 240;
+
+  const meanLuma = totalPixels > 0 ? sum / totalPixels : 240;
+  const fillDensity = totalPixels > 0 ? darkPixels / totalPixels : 0;
+  return { meanLuma, fillDensity };
 }
 
 function sampleAnnulusLuma(luma, w, h, cx, cy, innerR, outerR) {
@@ -1062,130 +1228,260 @@ function sampleAnnulusLuma(luma, w, h, cx, cy, innerR, outerR) {
   return count > 0 ? sum / count : 240;
 }
 
-function computeExpectedBubbleCenters(numItems, w, h) {
-  const colSizes = getColumnSizes(numItems);
-  const numCols = colSizes.length;
-  const maxRows = Math.max(...colSizes, 1);
+function drawMasterOverlayOnCanvas(ctx, coordMap, shadedMap, mistakeSet) {
+  const { itemsMap, bubbleRadius } = coordMap;
+  for (const [q, rowBubbles] of itemsMap.entries()) {
+    const isMistake = mistakeSet.has(q);
+    const chosenLetter = shadedMap[q] || "";
 
-  const gridLeft = w * MASTER_TEMPLATE.gridLeft;
-  const gridRight = w * MASTER_TEMPLATE.gridRight;
-  const gridTop = h * MASTER_TEMPLATE.gridTop;
-  const gridBottom = h * MASTER_TEMPLATE.gridBottom;
+    rowBubbles.forEach(b => {
+      const markMistake = isMistake && b.activeMistake;
+      const markSingle = !isMistake && chosenLetter === b.letter;
+      if (!markMistake && !markSingle) return;
 
-  const colGap = numCols > 1 ? w * MASTER_TEMPLATE.colGapRatio : 0;
-  const totalColW = (gridRight - gridLeft - colGap * (numCols - 1)) / numCols;
-
-  const numLabelW = totalColW * MASTER_TEMPLATE.numColRatio;
-  const choicesW = totalColW - numLabelW;
-  const choicePitch = choicesW / 5;
-
-  const headerH = (gridBottom - gridTop) * MASTER_TEMPLATE.headerHeightRatio;
-  const bodyTop = gridTop + headerH;
-  const rowPitch = (gridBottom - bodyTop) / maxRows;
-  const bubbleRadius = Math.max(6, Math.min(choicePitch * 0.34, rowPitch * 0.34));
-
-  const itemsMap = new Map();
-  let qNum = 1;
-
-  for (let c = 0; c < numCols; c++) {
-    const colLeft = gridLeft + c * (totalColW + colGap);
-    const choicesStartX = colLeft + numLabelW + choicePitch * 0.5;
-    const rowsInCol = colSizes[c];
-
-    for (let r = 0; r < rowsInCol && qNum <= numItems; r++) {
-      const currentQ = qNum++;
-      const cy = bodyTop + (r + 0.5) * rowPitch;
-      const bubbles = CHOICES.map((letter, idx) => ({
-        letter,
-        cx: choicesStartX + idx * choicePitch,
-        cy,
-        r: bubbleRadius
-      }));
-      itemsMap.set(currentQ, bubbles);
-    }
+      ctx.fillStyle = markMistake ? "rgba(220, 38, 38, 0.30)" : "rgba(22, 163, 74, 0.28)";
+      ctx.strokeStyle = markMistake ? "#dc2626" : "#16a34a";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, Math.max(4.5, bubbleRadius * 0.72), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
   }
-
-  return { itemsMap, bubbleRadius };
 }
 
 function rescanCapturedImage() {
   const keyObj = getActiveKey();
-  if (!capturedImage || !keyObj) return;
+  if (!capturedWarpedCanvas || !keyObj) return;
 
   const canvas = document.getElementById("scanCanvas");
-  canvas.width = capturedImage.width;
-  canvas.height = capturedImage.height;
+  canvas.width = capturedWarpedCanvas.width;
+  canvas.height = capturedWarpedCanvas.height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(capturedWarpedCanvas, 0, 0);
 
-  ctx.drawImage(capturedImage, 0, 0);
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   const w = canvas.width;
   const h = canvas.height;
 
   const luma = buildAdaptiveLuma(imgData, w, h);
   const sensitivity = Math.max(25, Math.min(90, parseInt(document.getElementById("contrastInput").value, 10) || 48));
-  const shadeDeltaReq = Math.max(14, sensitivity * 0.52);
+
+  /* Adaptive thresholds scaled by user sensitivity (25..90) */
+  const shadeDeltaReq = Math.max(16, sensitivity * 0.56);
+  const minFillDensityReq = Math.max(0.24, Math.min(0.62, 0.72 - sensitivity * 0.0045));
+  const darkPixelCutoff = Math.max(110, 215 - sensitivity * 0.8);
 
   clearAllAnswers();
 
-  const { itemsMap, bubbleRadius } = computeExpectedBubbleCenters(keyObj.numItems, w, h);
-  const coreR = Math.max(3.5, bubbleRadius * 0.45);
-  const ringInR = bubbleRadius * 0.85;
-  const ringOutR = bubbleRadius * 1.25;
+  const coordMap = buildMasterBubbleMap(keyObj.numItems, w, h);
+  const { itemsMap } = coordMap;
 
   let validCount = 0;
   let mistakeCount = 0;
+  const overlayShaded = {};
+  const overlayMistakes = new Set();
+  const diagnostics = [];
 
   for (let q = 1; q <= keyObj.numItems; q++) {
     const rowBubbles = itemsMap.get(q);
     if (!rowBubbles) continue;
 
     const sampled = rowBubbles.map(b => {
-      const coreLuma = sampleDiskLuma(luma, w, h, b.cx, b.cy, coreR);
-      const surroundLuma = sampleAnnulusLuma(luma, w, h, b.cx, b.cy, ringInR, ringOutR);
-      const localDrop = surroundLuma - coreLuma;
-      return { ...b, coreLuma, surroundLuma, localDrop };
+      const interior = sampleInteriorMetrics(luma, w, h, b.cx, b.cy, b.interiorR, darkPixelCutoff);
+      const surroundLuma = sampleAnnulusLuma(luma, w, h, b.cx, b.cy, b.ringInnerR, b.ringOuterR);
+      const darknessDelta = surroundLuma - interior.meanLuma;
+      return {
+        ...b,
+        interiorMeanLuma: interior.meanLuma,
+        fillDensity: interior.fillDensity,
+        surroundLuma,
+        darknessDelta,
+        activeMistake: false
+      };
     });
 
-    const rowMedianDrop = median(sampled.map(s => s.localDrop));
-    const shaded = sampled.filter(s =>
-      s.localDrop >= shadeDeltaReq &&
-      (s.localDrop - rowMedianDrop) >= Math.max(10, shadeDeltaReq * 0.42)
-    );
+    const rowMedianDelta = median(sampled.map(s => s.darknessDelta));
+    const rowMedianDensity = median(sampled.map(s => s.fillDensity));
 
-    if (shaded.length > 1) {
-      setRowState(q, shaded.map(s => s.letter), true);
-      mistakeCount++;
+    const candidates = sampled.map(s => {
+      const aboveRowDelta = s.darknessDelta - rowMedianDelta;
+      const aboveRowDensity = s.fillDensity - rowMedianDensity;
+      const isCandidate =
+        s.fillDensity >= minFillDensityReq &&
+        s.darknessDelta >= shadeDeltaReq &&
+        (aboveRowDelta >= Math.max(10, shadeDeltaReq * 0.42) || aboveRowDensity >= 0.16);
+      return { ...s, isCandidate };
+    });
 
-      shaded.forEach(s => {
-        ctx.fillStyle = "rgba(220, 38, 38, 0.28)";
-        ctx.strokeStyle = "#dc2626";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(s.cx, s.cy, Math.max(4, bubbleRadius * 0.72), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      });
-    } else if (shaded.length === 1) {
-      const hit = shaded[0];
-      setAnswer(q, hit.letter);
-      validCount++;
+    const shadedList = candidates.filter(c => c.isCandidate);
 
-      ctx.fillStyle = "rgba(22, 163, 74, 0.26)";
-      ctx.strokeStyle = "#16a34a";
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(hit.cx, hit.cy, Math.max(4, bubbleRadius * 0.72), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    /* Filter out stray pencil marks if one bubble is overwhelmingly darker/denser than others */
+    let finalShaded = shadedList;
+    if (shadedList.length > 1) {
+      const sorted = [...shadedList].sort((a, b) => (b.fillDensity + b.darknessDelta * 0.01) - (a.fillDensity + a.darknessDelta * 0.01));
+      const top = sorted[0];
+      const second = sorted[1];
+      if (top.fillDensity >= 0.65 && second.fillDensity < minFillDensityReq + 0.10 && (top.darknessDelta - second.darknessDelta) > 28) {
+        finalShaded = [top];
+      }
     }
+
+    let detectedAnswer = "";
+    if (finalShaded.length > 1) {
+      finalShaded.forEach(fs => {
+        const target = sampled.find(item => item.letter === fs.letter);
+        if (target) target.activeMistake = true;
+      });
+      setRowState(q, finalShaded.map(s => s.letter), true);
+      overlayMistakes.add(q);
+      mistakeCount++;
+      detectedAnswer = "MISTAKE";
+    } else if (finalShaded.length === 1) {
+      const hit = finalShaded[0];
+      setAnswer(q, hit.letter);
+      overlayShaded[q] = hit.letter;
+      validCount++;
+      detectedAnswer = hit.letter;
+    } else {
+      detectedAnswer = "UNANSWERED";
+    }
+
+    diagnostics.push({
+      question: q,
+      detectedAnswer,
+      keyAnswer: (keyObj.answers && keyObj.answers[q - 1]) || "",
+      choices: sampled
+    });
   }
+
+  lastBubbleDiagnostics = diagnostics;
+  drawMasterOverlayOnCanvas(ctx, coordMap, overlayShaded, overlayMistakes);
 
   const unansweredCount = Math.max(0, keyObj.numItems - validCount - mistakeCount);
   document.getElementById("scanStatus").innerText =
     `Scan complete: ${validCount} detected (green), ${unansweredCount} unanswered, ${mistakeCount} multi-shaded (red) out of ${keyObj.numItems} items.`;
+
+  if (diagnosticEnabled) {
+    renderDiagnosticReport(keyObj, coordMap, diagnostics);
+  }
 }
 
+/* ==================== 3. DEBUGGING & VALIDATION MODE ==================== */
+function toggleDiagnosticMode() {
+  diagnosticEnabled = !diagnosticEnabled;
+  const btn = document.getElementById("diagToggleBtn");
+  const panel = document.getElementById("diagnosticPanel");
+  if (btn) btn.innerText = `Diagnostic Mode: ${diagnosticEnabled ? "ON" : "OFF"}`;
+  if (panel) panel.classList.toggle("hidden", !diagnosticEnabled);
+
+  if (diagnosticEnabled) {
+    const keyObj = getActiveKey();
+    if (capturedWarpedCanvas && keyObj) {
+      const coordMap = buildMasterBubbleMap(keyObj.numItems, capturedWarpedCanvas.width, capturedWarpedCanvas.height);
+      renderDiagnosticReport(keyObj, coordMap, lastBubbleDiagnostics);
+    }
+  }
+}
+
+function renderDiagnosticReport(keyObj, coordMap, diagnostics) {
+  const origCanvas = document.getElementById("diagOriginalCanvas");
+  const gridCanvas = document.getElementById("diagGridCanvas");
+  const tableBox = document.getElementById("diagScoresTable");
+  const warpInfo = document.getElementById("diagWarpInfo");
+
+  if (warpInfo && activeWarpQuad) {
+    const fmtPt = (p) => p ? `(${Math.round(p.x)},${Math.round(p.y)})` : "(n/a)";
+    warpInfo.innerText =
+      `Canonical ${coordMap.width}×${coordMap.height} • TL${fmtPt(activeWarpQuad.tl)} TR${fmtPt(activeWarpQuad.tr)} BR${fmtPt(activeWarpQuad.br)} BL${fmtPt(activeWarpQuad.bl)}`;
+  }
+
+  if (origCanvas && capturedOriginalCanvas) {
+    origCanvas.width = capturedOriginalCanvas.width;
+    origCanvas.height = capturedOriginalCanvas.height;
+    const oCtx = origCanvas.getContext("2d");
+    oCtx.drawImage(capturedOriginalCanvas, 0, 0);
+
+    if (activeWarpQuad) {
+      const { tl, tr, br, bl } = activeWarpQuad;
+      oCtx.strokeStyle = "#2563eb";
+      oCtx.lineWidth = Math.max(3, origCanvas.width * 0.004);
+      oCtx.beginPath();
+      oCtx.moveTo(tl.x, tl.y);
+      oCtx.lineTo(tr.x, tr.y);
+      oCtx.lineTo(br.x, br.y);
+      oCtx.lineTo(bl.x, bl.y);
+      oCtx.closePath();
+      oCtx.stroke();
+
+      [
+        { label: "TL", pt: tl },
+        { label: "TR", pt: tr },
+        { label: "BR", pt: br },
+        { label: "BL", pt: bl }
+      ].forEach(m => {
+        if (!m.pt) return;
+        oCtx.fillStyle = "#16a34a";
+        oCtx.beginPath();
+        oCtx.arc(m.pt.x, m.pt.y, Math.max(10, origCanvas.width * 0.015), 0, Math.PI * 2);
+        oCtx.fill();
+        oCtx.fillStyle = "#fff";
+        oCtx.font = `bold ${Math.max(11, Math.round(origCanvas.width * 0.014))}px Arial`;
+        oCtx.fillText(m.label, m.pt.x + 12, m.pt.y);
+      });
+    }
+  }
+
+  if (gridCanvas && capturedWarpedCanvas) {
+    gridCanvas.width = capturedWarpedCanvas.width;
+    gridCanvas.height = capturedWarpedCanvas.height;
+    const gCtx = gridCanvas.getContext("2d");
+    gCtx.drawImage(capturedWarpedCanvas, 0, 0);
+
+    for (const [, rowBubbles] of coordMap.itemsMap.entries()) {
+      rowBubbles.forEach(b => {
+        /* Outer bubble ring */
+        gCtx.strokeStyle = "rgba(37, 99, 235, 0.7)";
+        gCtx.lineWidth = 1.2;
+        gCtx.beginPath();
+        gCtx.arc(b.cx, b.cy, b.r, 0, Math.PI * 2);
+        gCtx.stroke();
+
+        /* Interior ROI disk */
+        gCtx.strokeStyle = "rgba(22, 163, 74, 0.9)";
+        gCtx.lineWidth = 1.2;
+        gCtx.beginPath();
+        gCtx.arc(b.cx, b.cy, b.interiorR, 0, Math.PI * 2);
+        gCtx.stroke();
+      });
+    }
+  }
+
+  if (tableBox && Array.isArray(diagnostics) && diagnostics.length) {
+    const rowsHtml = diagnostics.map(d => {
+      const cells = d.choices.map(c => {
+        const pct = Math.round(c.fillDensity * 100);
+        const delta = Math.round(c.darknessDelta);
+        const mark = c.activeMistake ? " [ERR]" : (d.detectedAnswer === c.letter ? " *" : "");
+        return `<td>${c.letter}: <strong>${pct}%</strong> (Δ${delta})${mark}</td>`;
+      }).join("");
+      const matchBadge = d.keyAnswer
+        ? (d.detectedAnswer === d.keyAnswer ? "MATCH" : "DIFF")
+        : "—";
+      return `<tr><td><strong>Q${d.question}</strong></td>${cells}<td><strong>${escapeHtml(d.detectedAnswer)}</strong></td><td>Key: ${escapeHtml(d.keyAnswer || "—")} (${matchBadge})</td></tr>`;
+    }).join("");
+
+    tableBox.innerHTML = `
+      <table class="score-table">
+        <thead>
+          <tr><th>Item</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>Detected</th><th>Key Check</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+  }
+}
+
+/* ==================== SCORING, STORAGE & EXPORT ==================== */
 function computeLocalScore(keyObj, answers) {
   const total = Number(keyObj.numItems) || 0;
   const keyArr = normalizeAnswersArray(keyObj.answers, total);
@@ -1390,4 +1686,4 @@ async function initScannerPage() {
 }
 
 window.addEventListener("beforeunload", stopCamera);
-window.addEventListener("DOMContentLoaded", initScannerPage);h
+window.addEventListener("DOMContentLoaded", initScannerPage);
