@@ -1,85 +1,103 @@
-const SHEET_FORMATS = {
+const PAPER_SPECS = {
   short: {
     key: "short",
-    paperKey: "short",
-    layoutKey: "1up",
-    count: 1,
-    label: "Short Bond (8.5 × 11 in) • 1 Sheet/Page",
-    pageCssSize: "8.5in 11in",
-    printW: "201.9mm",
-    printH: "265.4mm"
+    label: "Short Bond",
+    portraitSize: "8.5in 11in",
+    landscapeSize: "11in 8.5in",
+    pW: "201.9mm",
+    pH: "265.4mm",
+    lW: "265.4mm",
+    lH: "201.9mm"
   },
   long: {
     key: "long",
-    paperKey: "long",
-    layoutKey: "1up",
-    count: 1,
-    label: "Long Bond (8.5 × 13 in) • 1 Sheet/Page",
-    pageCssSize: "8.5in 13in",
-    printW: "201.9mm",
-    printH: "316.2mm"
+    label: "Long Bond",
+    portraitSize: "8.5in 13in",
+    landscapeSize: "13in 8.5in",
+    pW: "201.9mm",
+    pH: "316.2mm",
+    lW: "316.2mm",
+    lH: "201.9mm"
   },
   a4: {
     key: "a4",
-    paperKey: "a4",
-    layoutKey: "1up",
-    count: 1,
-    label: "A4 (210 × 297 mm) • 1 Sheet/Page",
-    pageCssSize: "A4 portrait",
-    printW: "196mm",
-    printH: "283mm"
-  },
-  a4_4up: {
-    key: "a4_4up",
-    paperKey: "a4",
-    layoutKey: "4up",
-    count: 4,
-    label: "A4 (210 × 297 mm) • 4 Sheets/Page",
-    pageCssSize: "A4 portrait",
-    printW: "196mm",
-    printH: "283mm"
+    label: "A4",
+    portraitSize: "A4 portrait",
+    landscapeSize: "A4 landscape",
+    pW: "196mm",
+    pH: "283mm",
+    lW: "283mm",
+    lH: "196mm"
   }
 };
 
-let selectedFormatKey = "short";
+const LAYOUT_SPECS = {
+  "2up_land": {
+    key: "2up_land",
+    cssClass: "2up-land",
+    count: 2,
+    orientation: "landscape",
+    label: "2 Sheets/Page (Landscape)"
+  },
+  "1up": {
+    key: "1up",
+    cssClass: "1up",
+    count: 1,
+    orientation: "portrait",
+    label: "1 Sheet/Page (Portrait)"
+  }
+};
+
+let selectedPaperKey = "a4";
+let selectedLayoutKey = "2up_land";
 let newKeyAnswers = {};
 let isSheetGenerated = false;
 let lastGeneratedCfg = null;
 
 function getSelectedPrintOptions() {
-  const fmt = SHEET_FORMATS[selectedFormatKey] || SHEET_FORMATS.short;
+  const paper = PAPER_SPECS[selectedPaperKey] || PAPER_SPECS.a4;
+  const layout = LAYOUT_SPECS[selectedLayoutKey] || LAYOUT_SPECS["2up_land"];
+  const isLand = layout.orientation === "landscape";
+
   return {
-    formatKey: fmt.key,
-    paperKey: fmt.paperKey,
-    layoutKey: fmt.layoutKey,
+    paperKey: paper.key,
+    layoutKey: layout.key,
+    layoutCssClass: layout.cssClass,
     paper: {
-      label: fmt.label,
-      pageCssSize: fmt.pageCssSize,
-      printW: fmt.printW,
-      printH: fmt.printH
+      label: `${paper.label} ${isLand ? "Landscape" : "Portrait"} • ${layout.label}`,
+      pageCssSize: isLand ? paper.landscapeSize : paper.portraitSize,
+      printW: isLand ? paper.lW : paper.pW,
+      printH: isLand ? paper.lH : paper.pH
     },
-    layout: {
-      label: fmt.count === 4 ? "4-Up (4 Sheets/Page)" : "1-Up (1 Sheet/Page)",
-      count: fmt.count
-    }
+    layout
   };
 }
 
-function syncFormatButtonStates() {
-  Object.keys(SHEET_FORMATS).forEach(k => {
-    const btn = document.getElementById(`formatBtn_${k}`);
-    if (btn) btn.classList.toggle("active", k === selectedFormatKey);
+function syncOptionButtonStates() {
+  Object.keys(PAPER_SPECS).forEach(k => {
+    const btn = document.getElementById(`paperBtn_${k}`);
+    if (btn) btn.classList.toggle("active", k === selectedPaperKey);
+  });
+  Object.keys(LAYOUT_SPECS).forEach(k => {
+    const btn = document.getElementById(`layoutBtn_${k}`);
+    if (btn) btn.classList.toggle("active", k === selectedLayoutKey);
   });
 }
 
-function selectSheetFormat(formatKey) {
-  if (!SHEET_FORMATS[formatKey]) return;
-  selectedFormatKey = formatKey;
+function selectPaperSize(paperKey) {
+  if (!PAPER_SPECS[paperKey]) return;
+  selectedPaperKey = paperKey;
+  onPrintOptionsChange();
+}
+
+function selectLayoutMode(layoutKey) {
+  if (!LAYOUT_SPECS[layoutKey]) return;
+  selectedLayoutKey = layoutKey;
   onPrintOptionsChange();
 }
 
 function onPrintOptionsChange() {
-  syncFormatButtonStates();
+  syncOptionButtonStates();
   const opts = getSelectedPrintOptions();
   const badge = document.getElementById("printSpecBadge");
   if (badge) {
@@ -432,10 +450,10 @@ function renderSheetPreviewFromConfig(cfg) {
   const qrMarkup = renderQrMarkup(buildQrPayload(cfg));
 
   const container = document.getElementById("printableSheetContainer");
-  container.className = `nup-sheet paper-${opts.paperKey} layout-${opts.layoutKey}`;
+  container.className = `nup-sheet paper-${opts.paperKey} layout-${opts.layoutCssClass}`;
 
-  const cutLinesHtml = opts.layoutKey === "4up"
-    ? `<div class="cut-line-h"></div><div class="cut-line-v"></div><div class="cut-badge">CUT</div>`
+  const cutLinesHtml = opts.layout.count === 2
+    ? `<div class="cut-line-v"></div><div class="cut-badge">CUT</div>`
     : "";
 
   const slotsHtml = Array.from({ length: opts.layout.count }, (_, i) =>
@@ -447,8 +465,8 @@ function renderSheetPreviewFromConfig(cfg) {
   document.getElementById("generatedKeyIdBadge").innerText = cfg.keyId;
   document.getElementById("previewCardTitle").innerText =
     `Printable Preview — ${opts.paper.label}`;
-  document.getElementById("previewCardHint").innerText = opts.layout.count === 4
-    ? "All 4 sheets on the A4 page share the exact same template, 4 corner markers, column/row anchor ticks, and top-right QR anchor."
+  document.getElementById("previewCardHint").innerText = opts.layout.count === 2
+    ? "Two landscape sheets side-by-side; each sheet has 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR anchor."
     : "Standardized template with 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR anchor.";
 
   isSheetGenerated = true;
@@ -467,7 +485,7 @@ function openPrintZipGradeTab() {
   }
 
   const opts = getSelectedPrintOptions();
-  const pad = opts.layoutKey === "4up" ? "4mm" : "6mm";
+  const pad = opts.layout.count === 2 ? "4.5mm" : "6mm";
   const printJob = {
     school: cfg.school,
     subject: cfg.subject,
