@@ -9,23 +9,22 @@
 .nup-sheet {
   position: relative;
   margin: 0 auto;
-  padding: 6mm;
+  padding: 5mm;
   background: #fff;
   color: #000;
   border: 1px solid #94a3b8;
   display: grid;
-  gap: 6mm;
+  gap: 5mm;
   font-family: Arial, Helvetica, sans-serif;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
 
-/* Portrait 1-Up sizes */
+/* 1-Up portrait & 2-Up landscape sheet sizes */
 .nup-sheet.layout-1up.paper-short { width: 215.9mm; height: 279.4mm; }
 .nup-sheet.layout-1up.paper-long  { width: 215.9mm; height: 330.2mm; }
 .nup-sheet.layout-1up.paper-a4    { width: 210mm;   height: 297mm; }
 
-/* Landscape 2-Up sizes (width > height) */
 .nup-sheet.layout-2up-land.paper-short { width: 279.4mm; height: 215.9mm; }
 .nup-sheet.layout-2up-land.paper-long  { width: 330.2mm; height: 215.9mm; }
 .nup-sheet.layout-2up-land.paper-a4    { width: 297mm;   height: 210mm; }
@@ -37,8 +36,8 @@
 .nup-sheet.layout-2up-land {
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr;
-  padding: 4.5mm;
-  gap: 5mm;
+  padding: 4mm;
+  gap: 4mm;
 }
 
 .cut-line-v {
@@ -68,7 +67,7 @@
 .quad-sheet {
   position: relative;
   border: 0.6pt solid #cbd5e1;
-  padding: 5mm 6mm;
+  padding: 3.5mm 4mm;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -79,48 +78,49 @@
 .q-header {
   text-align: center;
   border-bottom: 1.2pt solid #000;
-  padding-bottom: 2px;
-  margin: 0 1mm 3px;
+  padding-bottom: 1.5px;
+  margin: 0 0.5mm 2px;
 }
-.q-school { font-size: 10.5px; font-weight: 800; text-transform: uppercase; line-height: 1.15; letter-spacing: 0.1px; }
-.q-subject { font-size: 9px; font-weight: 700; line-height: 1.15; margin-top: 1px; }
-.q-test-type { font-size: 8.4px; font-weight: 600; line-height: 1.15; margin-top: 1px; }
+.q-school { font-size: 10px; font-weight: 800; text-transform: uppercase; line-height: 1.12; letter-spacing: 0.1px; }
+.q-subject { font-size: 8.6px; font-weight: 700; line-height: 1.12; margin-top: 0.5px; }
+.q-test-type { font-size: 8px; font-weight: 600; line-height: 1.12; margin-top: 0.5px; }
 
 .q-student-grid {
   display: grid;
-  grid-template-columns: 1.75fr 1fr;
-  gap: 5px;
-  margin: 0 1mm 3px;
+  grid-template-columns: 1.85fr 1fr;
+  gap: 4px;
+  margin: 0 0.5mm 2px;
 }
 .q-write-box {
   border: 0.9pt solid #000;
   border-radius: 2px;
-  padding: 2.5px 5px 3px;
-  min-height: 8.5mm;
+  padding: 2px 4px 2.5px;
+  min-height: 7.5mm;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
-.q-write-label { font-size: 7px; font-weight: 800; text-transform: uppercase; line-height: 1; }
-.q-write-line { border-bottom: 0.8pt solid #000; height: 4mm; width: 100%; }
+.q-write-label { font-size: 6.6px; font-weight: 800; text-transform: uppercase; line-height: 1; }
+.q-write-line { border-bottom: 0.8pt solid #000; height: 3.4mm; width: 100%; }
 
 .q-note {
   display: block;
-  font-size: 7px;
-  line-height: 1.2;
+  font-size: 6.6px;
+  line-height: 1.15;
   border: 0.6pt solid #94a3b8;
   background: #f8fafc;
   color: #0f172a;
-  padding: 2px 5px;
-  margin: 0 1mm 3.5px;
+  padding: 1.5px 4px;
+  margin: 0 0.5mm 2.5px;
   border-radius: 2px;
 }
 
+/* Expanded inner bubble matrix frame to fill the sheet cleanly */
 .q-grid-frame {
   position: relative;
   border: 0.7pt dashed #94a3b8;
   border-radius: 2px;
-  padding: 11.5mm 9.5mm 9.5mm;
+  padding: 9.5mm 7mm 7.5mm;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -128,27 +128,27 @@
 }
 .q-grid-frame .corner-mark {
   position: absolute;
-  width: 6mm;
-  height: 6mm;
+  width: 5.5mm;
+  height: 5.5mm;
   background: #000 !important;
   border: 0.8px solid #000 !important;
-  box-shadow: 0 0 0 2.2mm #fff;
+  box-shadow: 0 0 0 1.8mm #fff;
   z-index: 3;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
-.q-grid-frame .cm-tl { top: 2.2mm; left: 2.2mm; }
-.q-grid-frame .cm-tr { top: 2.2mm; right: 2.2mm; }
-.q-grid-frame .cm-bl { bottom: 2.2mm; left: 2.2mm; }
-.q-grid-frame .cm-br { bottom: 2.2mm; right: 2.2mm; }
+.q-grid-frame .cm-tl { top: 1.8mm; left: 1.8mm; }
+.q-grid-frame .cm-tr { top: 1.8mm; right: 1.8mm; }
+.q-grid-frame .cm-bl { bottom: 1.8mm; left: 1.8mm; }
+.q-grid-frame .cm-br { bottom: 1.8mm; right: 1.8mm; }
 
 .q-grid-frame .qr-mark {
   position: absolute;
-  top: 1.6mm;
-  right: 10mm;
-  width: 8.2mm;
-  height: 8.2mm;
-  padding: 0.4mm;
+  top: 1.4mm;
+  right: 8.5mm;
+  width: 7.4mm;
+  height: 7.4mm;
+  padding: 0.3mm;
   background: #fff !important;
   border: 0.6pt solid #000 !important;
   display: flex;
@@ -166,21 +166,34 @@
   display: block;
 }
 
-.q-cols { display: grid; gap: 4mm; flex: 1; align-content: start; margin-top: 0.5mm; }
-.q-col { display: flex; flex-direction: column; gap: 1.5mm; }
+.q-cols {
+  display: grid;
+  gap: 5.5mm;
+  flex: 1;
+  align-content: space-between;
+  margin-top: 0.5mm;
+}
+.q-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.8mm;
+}
 .q-col-head {
   display: flex;
   align-items: center;
-  gap: 2.5px;
+  justify-content: space-between;
+  gap: 3px;
   padding-bottom: 1px;
   margin-bottom: 0.5px;
-  border-bottom: 0.6pt solid #000;
+  border-bottom: 0.7pt solid #000;
 }
-.q-col-head-spacer { width: 15px; margin-right: 0.5px; }
+.q-col-head-spacer { width: 15px; flex-shrink: 0; }
 .q-choice-tick {
-  width: 4.3mm;
+  flex: 1;
+  max-width: 6.4mm;
   text-align: center;
-  font-size: 6.4px;
+  font-size: 7px;
   font-weight: 800;
   line-height: 1;
   position: relative;
@@ -188,55 +201,66 @@
 .q-choice-tick::before {
   content: "";
   display: block;
-  width: 1.2px;
-  height: 2px;
+  width: 1.4px;
+  height: 2.2px;
   background: #000;
   margin: 0 auto 1px;
 }
 
-.q-item-row { display: flex; align-items: center; gap: 2.5px; height: 4.3mm; position: relative; }
+.q-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  height: 5.8mm;
+  position: relative;
+}
 .q-num {
   width: 15px;
+  flex-shrink: 0;
   text-align: right;
-  font-size: 7.5px;
+  font-size: 8px;
   font-weight: 800;
-  margin-right: 0.5px;
   padding-left: 2px;
-  border-left: 1.2px solid #000;
+  border-left: 1.4px solid #000;
   line-height: 1;
 }
+
+/* Larger bubbles that fill the available row & column width */
 .q-bubble {
-  width: 4.3mm;
-  height: 4.3mm;
-  border: 1pt solid #000;
+  width: 5.8mm;
+  height: 5.8mm;
+  border: 1.15pt solid #000;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 6.6px;
+  font-size: 7.4px;
   font-weight: 700;
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
-/* Compact spacing for 2-Up Landscape half-sheets */
-.nup-sheet.layout-2up-land .quad-sheet { padding: 3.5mm 4mm; }
-.nup-sheet.layout-2up-land .q-school { font-size: 8.6px; }
-.nup-sheet.layout-2up-land .q-subject { font-size: 7.6px; }
-.nup-sheet.layout-2up-land .q-test-type { font-size: 7px; }
-.nup-sheet.layout-2up-land .q-write-box { min-height: 7mm; padding: 2px 4px; }
-.nup-sheet.layout-2up-land .q-write-label { font-size: 6.2px; }
-.nup-sheet.layout-2up-land .q-write-line { height: 3.2mm; }
-.nup-sheet.layout-2up-land .q-note { font-size: 6px; padding: 1.5px 4px; margin-bottom: 2px; }
-.nup-sheet.layout-2up-land .q-grid-frame { padding: 9.5mm 7.5mm 7.5mm; }
-.nup-sheet.layout-2up-land .q-grid-frame .corner-mark { width: 4.8mm; height: 4.8mm; box-shadow: 0 0 0 1.8mm #fff; }
-.nup-sheet.layout-2up-land .q-grid-frame .qr-mark { width: 6.8mm; height: 6.8mm; top: 1.4mm; right: 8mm; }
-.nup-sheet.layout-2up-land .q-cols { gap: 2.5mm; }
-.nup-sheet.layout-2up-land .q-col { gap: 0.9mm; }
-.nup-sheet.layout-2up-land .q-item-row { height: 3.65mm; gap: 2px; }
+/* 2-Up Landscape half-sheet sizing */
+.nup-sheet.layout-2up-land .quad-sheet { padding: 3mm 3.5mm; }
+.nup-sheet.layout-2up-land .q-school { font-size: 8.4px; }
+.nup-sheet.layout-2up-land .q-subject { font-size: 7.4px; }
+.nup-sheet.layout-2up-land .q-test-type { font-size: 6.8px; }
+.nup-sheet.layout-2up-land .q-write-box { min-height: 6.5mm; padding: 1.5px 3.5px; }
+.nup-sheet.layout-2up-land .q-write-label { font-size: 6px; }
+.nup-sheet.layout-2up-land .q-write-line { height: 3mm; }
+.nup-sheet.layout-2up-land .q-note { font-size: 5.8px; padding: 1.2px 3.5px; margin-bottom: 1.8px; }
+.nup-sheet.layout-2up-land .q-grid-frame { padding: 8.5mm 6mm 6.5mm; }
+.nup-sheet.layout-2up-land .q-grid-frame .corner-mark { width: 4.6mm; height: 4.6mm; box-shadow: 0 0 0 1.5mm #fff; }
+.nup-sheet.layout-2up-land .q-grid-frame .qr-mark { width: 6.4mm; height: 6.4mm; top: 1.2mm; right: 7.2mm; }
+.nup-sheet.layout-2up-land .q-cols { gap: 3mm; }
+.nup-sheet.layout-2up-land .q-col { gap: 1.1mm; }
+.nup-sheet.layout-2up-land .q-item-row { height: 4.6mm; gap: 2px; }
 .nup-sheet.layout-2up-land .q-num,
-.nup-sheet.layout-2up-land .q-col-head-spacer { width: 12px; font-size: 6.6px; }
+.nup-sheet.layout-2up-land .q-col-head-spacer { width: 12px; font-size: 6.8px; }
 .nup-sheet.layout-2up-land .q-bubble,
-.nup-sheet.layout-2up-land .q-choice-tick { width: 3.65mm; font-size: 5.6px; }
-.nup-sheet.layout-2up-land .q-bubble { height: 3.65mm; }
+.nup-sheet.layout-2up-land .q-choice-tick { width: 4.5mm; font-size: 6.2px; }
+.nup-sheet.layout-2up-land .q-bubble { height: 4.5mm; }
 
 @media print {
   .topbar, .no-print, #builderFormCard, #savedKeysCard { display: none !important; }
