@@ -73,6 +73,24 @@ function createKeyId(subject, testType, numItems) {
   return "K-" + (h >>> 0).toString(16).toUpperCase().padStart(8, "0");
 }
 
+function normalizeAnswersArray(rawAnswers, numItems) {
+  const count = Number(numItems) || 0;
+  if (Array.isArray(rawAnswers)) {
+    const startsAtOne = rawAnswers.length === count + 1 && !rawAnswers[0] && rawAnswers[1];
+    const slice = startsAtOne ? rawAnswers.slice(1) : rawAnswers;
+    return slice.map(a => String(a || "").trim().toUpperCase());
+  }
+  if (rawAnswers && typeof rawAnswers === "object") {
+    const out = [];
+    const total = count || Math.max(0, ...Object.keys(rawAnswers).map(k => parseInt(k, 10) || 0));
+    for (let q = 1; q <= total; q++) {
+      out.push(String(rawAnswers[q] || rawAnswers[String(q)] || "").trim().toUpperCase());
+    }
+    return out;
+  }
+  return [];
+}
+
 function escapeHtml(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -142,7 +160,8 @@ function loadLocalStore() {
         subjects: Array.isArray(parsed.subjects) ? parsed.subjects : [],
         keys: Array.isArray(parsed.keys) ? parsed.keys.map(k => ({
           ...k,
-          keyId: k.keyId || createKeyId(k.subject, k.testType, k.numItems)
+          keyId: k.keyId || createKeyId(k.subject, k.testType, k.numItems),
+          answers: normalizeAnswersArray(k.answers, k.numItems)
         })) : []
       };
     }
@@ -168,7 +187,8 @@ function mergeRemoteData(remote) {
     if (k && k.subject && k.testType) {
       const normalized = {
         ...k,
-        keyId: k.keyId || createKeyId(k.subject, k.testType, k.numItems)
+        keyId: k.keyId || createKeyId(k.subject, k.testType, k.numItems),
+        answers: normalizeAnswersArray(k.answers, k.numItems)
       };
       keyMap.set(`${k.subject}|||${k.testType}`, normalized);
       subjSet.add(k.subject);
@@ -187,7 +207,13 @@ function upsertLocalAnswerKey(keyId, subject, testType, numItems, answers) {
     appData.subjects.push(subject);
   }
   const idx = appData.keys.findIndex(k => k.subject === subject && k.testType === testType);
-  const keyRecord = { keyId, subject, testType, numItems, answers };
+  const keyRecord = {
+    keyId,
+    subject,
+    testType,
+    numItems,
+    answers: normalizeAnswersArray(answers, numItems)
+  };
   if (idx >= 0) appData.keys[idx] = keyRecord;
   else appData.keys.push(keyRecord);
   saveLocalStore();
