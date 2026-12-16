@@ -1,74 +1,89 @@
-const PAPER_CONFIGS = {
-  long: {
-    label: "Long Bond (8.5 × 13 in)",
-    pageCssSize: "8.5in 13in",
-    printW: "203.9mm",
-    printH: "318.2mm"
-  },
+const SHEET_FORMATS = {
   short: {
-    label: "Short Bond (8.5 × 11 in)",
+    key: "short",
+    paperKey: "short",
+    layoutKey: "1up",
+    count: 1,
+    label: "Short Bond (8.5 × 11 in) • 1 Sheet/Page",
     pageCssSize: "8.5in 11in",
-    printW: "203.9mm",
-    printH: "267.4mm"
+    printW: "201.9mm",
+    printH: "265.4mm"
+  },
+  long: {
+    key: "long",
+    paperKey: "long",
+    layoutKey: "1up",
+    count: 1,
+    label: "Long Bond (8.5 × 13 in) • 1 Sheet/Page",
+    pageCssSize: "8.5in 13in",
+    printW: "201.9mm",
+    printH: "316.2mm"
   },
   a4: {
-    label: "A4 (210 × 297 mm)",
+    key: "a4",
+    paperKey: "a4",
+    layoutKey: "1up",
+    count: 1,
+    label: "A4 (210 × 297 mm) • 1 Sheet/Page",
     pageCssSize: "A4 portrait",
-    printW: "198mm",
-    printH: "285mm"
+    printW: "196mm",
+    printH: "283mm"
+  },
+  a4_4up: {
+    key: "a4_4up",
+    paperKey: "a4",
+    layoutKey: "4up",
+    count: 4,
+    label: "A4 (210 × 297 mm) • 4 Sheets/Page",
+    pageCssSize: "A4 portrait",
+    printW: "196mm",
+    printH: "283mm"
   }
 };
 
-const LAYOUT_CONFIGS = {
-  "4up": { label: "4-Up (4 Sheets/Page)", count: 4 },
-  "2up": { label: "2-Up (2 Sheets/Page)", count: 2 },
-  "1up": { label: "1-Up (1 Full Sheet/Page)", count: 1 }
-};
-
-let selectedPaperKey = "long";
-let selectedLayoutKey = "4up";
+let selectedFormatKey = "short";
 let newKeyAnswers = {};
 let isSheetGenerated = false;
 let lastGeneratedCfg = null;
 
 function getSelectedPrintOptions() {
+  const fmt = SHEET_FORMATS[selectedFormatKey] || SHEET_FORMATS.short;
   return {
-    paperKey: selectedPaperKey,
-    layoutKey: selectedLayoutKey,
-    paper: PAPER_CONFIGS[selectedPaperKey] || PAPER_CONFIGS.long,
-    layout: LAYOUT_CONFIGS[selectedLayoutKey] || LAYOUT_CONFIGS["4up"]
+    formatKey: fmt.key,
+    paperKey: fmt.paperKey,
+    layoutKey: fmt.layoutKey,
+    paper: {
+      label: fmt.label,
+      pageCssSize: fmt.pageCssSize,
+      printW: fmt.printW,
+      printH: fmt.printH
+    },
+    layout: {
+      label: fmt.count === 4 ? "4-Up (4 Sheets/Page)" : "1-Up (1 Sheet/Page)",
+      count: fmt.count
+    }
   };
 }
 
-function syncOptionButtonStates() {
-  Object.keys(PAPER_CONFIGS).forEach(k => {
-    const btn = document.getElementById(`paperBtn_${k}`);
-    if (btn) btn.classList.toggle("active", k === selectedPaperKey);
-  });
-  Object.keys(LAYOUT_CONFIGS).forEach(k => {
-    const btn = document.getElementById(`layoutBtn_${k}`);
-    if (btn) btn.classList.toggle("active", k === selectedLayoutKey);
+function syncFormatButtonStates() {
+  Object.keys(SHEET_FORMATS).forEach(k => {
+    const btn = document.getElementById(`formatBtn_${k}`);
+    if (btn) btn.classList.toggle("active", k === selectedFormatKey);
   });
 }
 
-function selectPaperSize(paperKey) {
-  if (!PAPER_CONFIGS[paperKey]) return;
-  selectedPaperKey = paperKey;
-  onPrintOptionsChange();
-}
-
-function selectSheetLayout(layoutKey) {
-  if (!LAYOUT_CONFIGS[layoutKey]) return;
-  selectedLayoutKey = layoutKey;
+function selectSheetFormat(formatKey) {
+  if (!SHEET_FORMATS[formatKey]) return;
+  selectedFormatKey = formatKey;
   onPrintOptionsChange();
 }
 
 function onPrintOptionsChange() {
-  syncOptionButtonStates();
+  syncFormatButtonStates();
   const opts = getSelectedPrintOptions();
   const badge = document.getElementById("printSpecBadge");
   if (badge) {
-    badge.innerText = `${opts.paper.label} • ${opts.layout.label}`;
+    badge.innerText = opts.paper.label;
   }
   if (isSheetGenerated && lastGeneratedCfg) {
     renderSheetPreviewFromConfig(lastGeneratedCfg);
@@ -136,12 +151,11 @@ function regenerateSheetForKey(keyId) {
 
   newKeyAnswers = {};
   renderAnswerKeyBuilder();
-  if (Array.isArray(keyObj.answers)) {
-    for (let i = 0; i < count; i++) {
-      const ans = String(keyObj.answers[i] || "").trim().toUpperCase();
-      if (CHOICES.includes(ans)) {
-        setKeyAnswer(i + 1, ans);
-      }
+  const normAns = normalizeAnswersArray(keyObj.answers, count);
+  for (let i = 0; i < count; i++) {
+    const ans = normAns[i] || "";
+    if (CHOICES.includes(ans)) {
+      setKeyAnswer(i + 1, ans);
     }
   }
 
@@ -157,7 +171,7 @@ function regenerateSheetForKey(keyId) {
   renderSheetPreviewFromConfig(cfg);
   showAlert(
     "keySaveAlert",
-    `Regenerated ${opts.layout.label} on ${opts.paper.label} for [${resolvedKeyId}]: ${keyObj.subject} — ${keyObj.testType} (${count} items).`,
+    `Regenerated ${opts.paper.label} for [${resolvedKeyId}]: ${keyObj.subject} — ${keyObj.testType} (${count} items).`,
     true
   );
   document.getElementById("sheetGeneratedOutput").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -420,17 +434,9 @@ function renderSheetPreviewFromConfig(cfg) {
   const container = document.getElementById("printableSheetContainer");
   container.className = `nup-sheet paper-${opts.paperKey} layout-${opts.layoutKey}`;
 
-  let cutLinesHtml = "";
-  if (opts.layoutKey === "4up") {
-    cutLinesHtml = `
-      <div class="cut-line-h"></div>
-      <div class="cut-line-v"></div>
-      <div class="cut-badge">CUT</div>`;
-  } else if (opts.layoutKey === "2up") {
-    cutLinesHtml = `
-      <div class="cut-line-v"></div>
-      <div class="cut-badge">CUT</div>`;
-  }
+  const cutLinesHtml = opts.layoutKey === "4up"
+    ? `<div class="cut-line-h"></div><div class="cut-line-v"></div><div class="cut-badge">CUT</div>`
+    : "";
 
   const slotsHtml = Array.from({ length: opts.layout.count }, (_, i) =>
     buildSheetSlotHtml(cfg, i, colSizes, qrMarkup)
@@ -440,10 +446,10 @@ function renderSheetPreviewFromConfig(cfg) {
 
   document.getElementById("generatedKeyIdBadge").innerText = cfg.keyId;
   document.getElementById("previewCardTitle").innerText =
-    `Printable Preview — ${opts.paper.label} • ${opts.layout.label}`;
-  document.getElementById("previewCardHint").innerText = opts.layout.count > 1
-    ? `Each of the ${opts.layout.count} sheets has 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR anchor.`
-    : `Full-page sheet with 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR anchor.`;
+    `Printable Preview — ${opts.paper.label}`;
+  document.getElementById("previewCardHint").innerText = opts.layout.count === 4
+    ? "All 4 sheets on the A4 page share the exact same template, 4 corner markers, column/row anchor ticks, and top-right QR anchor."
+    : "Standardized template with 4 solid black corner squares with white quiet zones, column/row anchor ticks, and a top-right QR anchor.";
 
   isSheetGenerated = true;
   lastGeneratedCfg = cfg;
@@ -461,7 +467,7 @@ function openPrintZipGradeTab() {
   }
 
   const opts = getSelectedPrintOptions();
-  const pad = opts.layoutKey === "1up" ? "6mm" : "3.5mm";
+  const pad = opts.layoutKey === "4up" ? "4mm" : "6mm";
   const printJob = {
     school: cfg.school,
     subject: cfg.subject,
@@ -522,7 +528,7 @@ async function saveKeyAndGenerateSheet() {
     saveLocalStore();
     showAlert(
       "keySaveAlert",
-      `Saved offline [${cfg.keyId}] & generated ${opts.layout.label} (${opts.paper.label}) for ${cfg.subject} — ${cfg.testType} (${cfg.count} items). Will sync when online.`,
+      `Saved offline [${cfg.keyId}] & generated ${opts.paper.label} for ${cfg.subject} — ${cfg.testType} (${cfg.count} items). Will sync when online.`,
       true,
       "alert-warn"
     );
@@ -540,7 +546,7 @@ async function saveKeyAndGenerateSheet() {
     saveLocalStore();
     showAlert(
       "keySaveAlert",
-      `Saved & synced key [${cfg.keyId}] and generated ${opts.layout.label} (${opts.paper.label}) for ${cfg.subject} — ${cfg.testType} (${cfg.count} items).`,
+      `Saved & synced key [${cfg.keyId}] and generated ${opts.paper.label} for ${cfg.subject} — ${cfg.testType} (${cfg.count} items).`,
       true
     );
   } catch (err) {
@@ -549,7 +555,7 @@ async function saveKeyAndGenerateSheet() {
     saveLocalStore();
     showAlert(
       "keySaveAlert",
-      `Saved locally [${cfg.keyId}] & generated ${opts.layout.label} (${opts.paper.label}) (pending Google Sheets sync): ${cfg.subject} — ${cfg.testType}.`,
+      `Saved locally [${cfg.keyId}] & generated ${opts.paper.label} (pending Google Sheets sync): ${cfg.subject} — ${cfg.testType}.`,
       true,
       "alert-warn"
     );
