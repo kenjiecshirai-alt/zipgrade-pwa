@@ -1,35 +1,21 @@
 const WARP_W = 760;
 const WARP_H = 980;
 
-/* Master coordinate map in canonical WARP_W x WARP_H space.
- * Represents the inner bubble matrix inside the 4 corner registration markers. */
-const MASTER_COORDINATE_MAP = {
-  frameLeftRatio: 0.068,
-  frameRightRatio: 0.952,
-  frameTopRatio: 0.088,
-  frameBottomRatio: 0.958,
-  columnGapRatio: 0.036,
-  questionLabelWidthRatio: 0.145,
-  columnHeaderHeightRatio: 0.052,
-  bubbleRadiusScale: 0.34,
-  minBubbleRadiusPx: 6.5,
-  maxBubbleRadiusPx: 14.5
-};
-
 let studentAnswers = {};
 let mistakeItems = new Set();
+let reviewItems = new Set();
 let lastDecodedQrRaw = "";
 
 let mediaStream = null;
 let capturedWarpedCanvas = null;
 let capturedOriginalCanvas = null;
 let activeWarpQuad = null;
-let multiSheetWarps = [];
+let activePaperBoundary = null;
+let currentDetectionModel = null;
 let watchTimer = null;
 let alignedStreak = 0;
 let autoScanDone = false;
 let diagnosticEnabled = false;
-let lastBubbleDiagnostics = [];
 
 let rawSnapshotCanvas = null;
 let manualQuad = null;
@@ -37,6 +23,21 @@ let activeDragCorner = null;
 
 const workCanvas = document.createElement("canvas");
 const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
+
+/* ==================== OPENCV RUNTIME HELPER ==================== */
+function isOpenCvReady() {
+  return Boolean(window.__cvReady && typeof cv !== "undefined" && typeof cv.Mat === "function");
+}
+
+document.addEventListener("dranhs-cv-ready", () => {
+  const badge = document.getElementById("autoBadge");
+  if (badge && !mediaStream) {
+    badge.innerText = "OpenCV.js ready — tap Open Rear Camera to scan";
+  }
+  if (capturedWarpedCanvas && getActiveKey()) {
+    rescanCapturedImage();
+  }
+});
 
 /* ==================== QR KEY AUTO-MATCHING ==================== */
 function selectKeyByParsedQr(parsed) {
@@ -154,9 +155,11 @@ function updateScanSummaryCounts() {
   const detEl = document.getElementById("detectedCountSpan");
   const unansEl = document.getElementById("unansweredCountSpan");
   const multiEl = document.getElementById("multiCountSpan");
+  const revEl = document.getElementById("reviewCountSpan");
   if (detEl) detEl.innerText = detected;
   if (unansEl) unansEl.innerText = unanswered;
   if (multiEl) multiEl.innerText = multi;
+  if (revEl) revEl.innerText = reviewItems.size;
 }
 
 function onKeyChange() {
@@ -164,6 +167,7 @@ function onKeyChange() {
   const keyObj = getActiveKey();
   studentAnswers = {};
   mistakeItems.clear();
+  reviewItems.clear();
   const list = document.getElementById("bubbleList");
   list.innerHTML = "";
   const total = keyObj ? Number(keyObj.numItems) || 0 : 0;
@@ -179,6 +183,7 @@ function onKeyChange() {
           <span class="q-label">${q}.</span>
           ${bubbles}
           <span class="mistake-tag hidden" id="tag_q${q}">MISTAKE (2+ marks)</span>
+          <span class="mistake-tag hidden" id="rev_q${q}" style="background:#fef3c7; color:#92400e;">MANUAL REVIEW</span>
         </div>
         <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="n_q${q}" placeholder="1-5" oninput="onNumInput(${q}, this)">
       </div>`;
@@ -188,9 +193,10 @@ function onKeyChange() {
   if (capturedWarpedCanvas) rescanCapturedImage();
 }
 
-function setRowState(q, shadedLetters, isMistake) {
+function setRowState(q, shadedLetters, isMistake, needsReview = false) {
   const rowEl = document.getElementById(`row_q${q}`);
   const tagEl = document.getElementById(`tag_q${q}`);
+  const revEl = document.getElementById(`rev_q${q}`);
   const inp = document.getElementById(`n_q${q}`);
 
   CHOICES.forEach(c => {
@@ -201,6 +207,9 @@ function setRowState(q, shadedLetters, isMistake) {
       el.classList.add(isMistake ? "mistake-bubble" : "shaded");
     }
   });
+
+  if (needsReview) reviewItems.add(q);
+  else reviewItems.delete(q);
 
   if (isMistake) {
     mistakeItems.add(q);
@@ -220,11 +229,13 @@ function setRowState(q, shadedLetters, isMistake) {
       if (inp) inp.value = "";
     }
   }
+
+  if (revEl) revEl.classList.toggle("hidden", !needsReview);
   updateScanSummaryCounts();
 }
 
-function clearRow(q) { setRowState(q, [], false); }
-function setAnswer(q, letter) { setRowState(q, [letter], false); }
+function clearRow(q) { setRowState(q, [], false, false); }
+function setAnswer(q, letter, needsReview = false) { setRowState(q, [letter], false, needsReview); }
 
 function toggleBubble(q, letter) {
   const currentShaded = CHOICES.filter(c => {
@@ -234,126 +245,42 @@ function toggleBubble(q, letter) {
   const nextShaded = currentShaded.includes(letter)
     ? currentShaded.filter(c => c !== letter)
     : [...currentShaded, letter];
-  setRowState(q, nextShaded, nextShaded.length > 1);
+  setRowState(q, nextShaded, nextShaded.length > 1, false);
 }
 
 function onNumInput(q, inp) {
   const val = inp.value.trim().toUpperCase();
   if (!val || val === "ERR") return clearRow(q);
-  if (NUM_TO_LETTER[val]) setAnswer(q, NUM_TO_LETTER[val]);
+  if (NUM_TO_LETTER[val]) setAnswer(q, NUM_TO_LETTER[val], false);
   else { inp.value = ""; clearRow(q); }
 }
 
 function clearAllAnswers() {
   studentAnswers = {};
   mistakeItems.clear();
+  reviewItems.clear();
   const keyObj = getActiveKey();
   const total = keyObj ? Number(keyObj.numItems) || 0 : 0;
   for (let q = 1; q <= total; q++) clearRow(q);
   updateScanSummaryCounts();
 }
 
-/* ==================== 1. FOUR-CORNER REGISTRATION & VALIDATION ==================== */
-function buildLumaBuffer(imgData, w, h) {
-  const luma = new Float32Array(w * h);
-  let sum = 0;
-  for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
-    const v = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
-    luma[p] = v;
-    sum += v;
-  }
-  return { luma, avgLuma: sum / (w * h) };
-}
-
-function findCornerCandidatesInRegion(luma, w, h, rx0, ry0, rx1, ry1, avgLuma) {
-  const darkCutoff = Math.max(42, Math.min(135, avgLuma * 0.56));
-  const visited = new Uint8Array(w * h);
-  const regArea = Math.max(100, (rx1 - rx0) * (ry1 - ry0));
-  const minArea = Math.max(20, Math.round(regArea * 0.00016));
-  const maxArea = Math.max(minArea + 60, Math.round(regArea * 0.022));
-  const candidates = [];
-
-  for (let y0 = Math.max(2, ry0); y0 < Math.min(h - 2, ry1); y0++) {
-    for (let x0 = Math.max(2, rx0); x0 < Math.min(w - 2, rx1); x0++) {
-      const start = y0 * w + x0;
-      if (visited[start] || luma[start] >= darkCutoff) continue;
-
-      const queue = [start];
-      visited[start] = 1;
-      let head = 0;
-      let area = 0, sumX = 0, sumY = 0;
-      let minX = w, maxX = 0, minY = h, maxY = 0;
-
-      while (head < queue.length) {
-        const curr = queue[head++];
-        const x = curr % w;
-        const y = (curr - x) / w;
-        area++;
-        sumX += x;
-        sumY += y;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-
-        if (area > maxArea) break;
-
-        if (x > rx0 && !visited[curr - 1] && luma[curr - 1] < darkCutoff) { visited[curr - 1] = 1; queue.push(curr - 1); }
-        if (x + 1 < rx1 && !visited[curr + 1] && luma[curr + 1] < darkCutoff) { visited[curr + 1] = 1; queue.push(curr + 1); }
-        if (y > ry0 && !visited[curr - w] && luma[curr - w] < darkCutoff) { visited[curr - w] = 1; queue.push(curr - w); }
-        if (y + 1 < ry1 && !visited[curr + w] && luma[curr + w] < darkCutoff) { visited[curr + w] = 1; queue.push(curr + w); }
-      }
-
-      if (area < minArea || area > maxArea) continue;
-      const bw = maxX - minX + 1;
-      const bh = maxY - minY + 1;
-      const aspect = bw / bh;
-      const fill = area / (bw * bh);
-
-      /* Solid registration square check (rejects thin lines, text, and sparse QR patterns) */
-      if (aspect >= 0.62 && aspect <= 1.58 && fill >= 0.65) {
-        const pad = Math.max(3, Math.round(Math.max(bw, bh) * 0.45));
-        let ringSum = 0, ringCount = 0;
-        for (let ry = Math.max(0, minY - pad); ry <= Math.min(h - 1, maxY + pad); ry += 2) {
-          for (let rx = Math.max(0, minX - pad); rx <= Math.min(w - 1, maxX + pad); rx += 2) {
-            if (rx >= minX - 1 && rx <= maxX + 1 && ry >= minY - 1 && ry <= maxY + 1) continue;
-            ringSum += luma[ry * w + rx];
-            ringCount++;
-          }
-        }
-        const ringLuma = ringCount ? ringSum / ringCount : 0;
-        if (ringLuma > darkCutoff + 20) {
-          candidates.push({
-            x: sumX / area,
-            y: sumY / area,
-            area,
-            size: (bw + bh) / 2
-          });
-        }
-      }
-    }
-  }
-
-  return candidates;
-}
-
+/* ==================== GEOMETRY & QUAD VALIDATION ==================== */
 function isValidConvexQuad(tl, tr, br, bl, minW, minH) {
   const pts = [tl, tr, br, bl];
   for (const p of pts) {
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
   }
 
-  /* Consistent non-zero cross-product signs around the perimeter (convexity + no self-intersection) */
   const cross = (a, b, c) => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-  const c0 = cross(tl, tr, br);
-  const c1 = cross(tr, br, bl);
-  const c2 = cross(br, bl, tl);
-  const c3 = cross(bl, tl, tr);
-  const signs = [c0, c1, c2, c3].map(v => Math.sign(v));
+  const signs = [
+    Math.sign(cross(tl, tr, br)),
+    Math.sign(cross(tr, br, bl)),
+    Math.sign(cross(br, bl, tl)),
+    Math.sign(cross(bl, tl, tr))
+  ];
   if (signs.some(s => s === 0)) return false;
-  const allPos = signs.every(s => s > 0);
-  const allNeg = signs.every(s => s < 0);
-  if (!allPos && !allNeg) return false;
+  if (!signs.every(s => s > 0) && !signs.every(s => s < 0)) return false;
 
   const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
   const botW = Math.hypot(br.x - bl.x, br.y - bl.y);
@@ -365,22 +292,20 @@ function isValidConvexQuad(tl, tr, br, bl, minW, minH) {
   const avgW = (topW + botW) / 2;
   const avgH = (leftH + rightH) / 2;
   if (avgW < minW || avgH < minH) return false;
-  if (diag1 < minW * 0.8 || diag2 < minW * 0.8) return false;
+  if (diag1 < minW * 0.75 || diag2 < minW * 0.75) return false;
 
   const wRatio = Math.min(topW, botW) / Math.max(topW, botW);
   const hRatio = Math.min(leftH, rightH) / Math.max(leftH, rightH);
   const aspect = avgW / avgH;
 
-  return wRatio >= 0.65 && hRatio >= 0.65 && aspect >= 0.42 && aspect <= 1.45;
+  return wRatio >= 0.62 && hRatio >= 0.62 && aspect >= 0.40 && aspect <= 1.50;
 }
 
 function orderCornersClockwiseFromTopLeft(pts) {
-  /* Sort into [TL, TR, BR, BL] using centroid angle & diagonal sums */
   const cx = pts.reduce((acc, p) => acc + p.x, 0) / pts.length;
   const cy = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
 
   const sorted = [...pts].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
-  /* Clockwise from top-left: start at point with smallest (x + y) */
   let startIdx = 0;
   let bestSum = Infinity;
   for (let i = 0; i < sorted.length; i++) {
@@ -463,51 +388,6 @@ function assembleQuadFromCandidates(candidates, minW, minH, allowThreeCorners = 
   return bestQuad;
 }
 
-function findSheetQuadAnywhere(imgData, w, h) {
-  const { luma, avgLuma } = buildLumaBuffer(imgData, w, h);
-  const candidates = findCornerCandidatesInRegion(luma, w, h, 2, 2, w - 2, h - 2, avgLuma);
-  return assembleQuadFromCandidates(candidates, w * 0.20, h * 0.22, true);
-}
-
-function findFourUpSheetQuads(imgData, w, h) {
-  const { luma, avgLuma } = buildLumaBuffer(imgData, w, h);
-  const allCandidates = findCornerCandidatesInRegion(luma, w, h, 2, 2, w - 2, h - 2, avgLuma);
-  if (allCandidates.length < 12) return [];
-
-  const midX = w * 0.5;
-  const midY = h * 0.5;
-  const quadrants = [
-    { name: "TL", x0: 0, y0: 0, x1: midX + w * 0.08, y1: midY + h * 0.08 },
-    { name: "TR", x0: midX - w * 0.08, y0: 0, x1: w, y1: midY + h * 0.08 },
-    { name: "BL", x0: 0, y0: midY - h * 0.08, x1: midX + w * 0.08, y1: h },
-    { name: "BR", x0: midX - w * 0.08, y0: midY - h * 0.08, x1: w, y1: h }
-  ];
-
-  const found = [];
-  for (const q of quadrants) {
-    const qCand = allCandidates.filter(c => c.x >= q.x0 && c.x <= q.x1 && c.y >= q.y0 && c.y <= q.y1);
-    const quad = assembleQuadFromCandidates(qCand, w * 0.14, h * 0.15, true);
-    if (quad) found.push({ slot: q.name, quad });
-  }
-
-  return found.length >= 3 ? found : [];
-}
-
-function decodeQrWithLocation(canvasEl) {
-  if (typeof jsQR !== "function") return null;
-  const w = canvasEl.width;
-  const h = canvasEl.height;
-  const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
-  const frame = ctx.getImageData(0, 0, w, h);
-  const code = jsQR(frame.data, w, h, { inversionAttempts: "attemptBoth" });
-  if (!code || !code.data) return null;
-
-  const loc = code.location;
-  const cx = (loc.topLeftCorner.x + loc.topRightCorner.x + loc.bottomRightCorner.x + loc.bottomLeftCorner.x) / 4;
-  const cy = (loc.topLeftCorner.y + loc.topRightCorner.y + loc.bottomRightCorner.y + loc.bottomLeftCorner.y) / 4;
-  return { data: code.data, center: { x: cx, y: cy } };
-}
-
 function orientQuadUsingQr(quad, qrCenter) {
   if (!quad || !qrCenter) return quad;
   const corners = [
@@ -531,7 +411,225 @@ function orientQuadUsingQr(quad, qrCenter) {
   return quad;
 }
 
-/* ==================== FOUR-POINT PERSPECTIVE HOMOGRAPHY ==================== */
+/* ==================== 1. OPENCV.JS PAPER & CORNER MARKER DETECTION ==================== */
+function detectPaperAndMarkersWithOpenCv(canvasEl) {
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  const markers = [];
+  let paperBoundary = null;
+
+  const src = cv.imread(canvasEl);
+  const gray = new cv.Mat();
+  const blurred = new cv.Mat();
+  const thresh = new cv.Mat();
+  const paperEdges = new cv.Mat();
+  const contours = new cv.MatVector();
+  const hierarchy = new cv.Mat();
+  const paperContours = new cv.MatVector();
+  const paperHierarchy = new cv.Mat();
+
+  try {
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0);
+
+    cv.Canny(blurred, paperEdges, 45, 135);
+    cv.findContours(paperEdges, paperContours, paperHierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+    let bestPaperArea = w * h * 0.14;
+    for (let i = 0; i < paperContours.size(); i++) {
+      const cnt = paperContours.get(i);
+      const area = cv.contourArea(cnt, false);
+      if (area > bestPaperArea) {
+        const peri = cv.arcLength(cnt, true);
+        const approx = new cv.Mat();
+        cv.approxPolyDP(cnt, approx, 0.02 * peri, true);
+        if (approx.rows === 4 && cv.isContourConvex(approx)) {
+          const pts = [];
+          for (let r = 0; r < 4; r++) {
+            pts.push({ x: approx.data32S[r * 2], y: approx.data32S[r * 2 + 1] });
+          }
+          const ordered = orderCornersClockwiseFromTopLeft(pts);
+          if (isValidConvexQuad(ordered.tl, ordered.tr, ordered.br, ordered.bl, w * 0.25, h * 0.25)) {
+            bestPaperArea = area;
+            paperBoundary = { ...ordered, area };
+          }
+        }
+        approx.delete();
+      }
+      cnt.delete();
+    }
+
+    cv.adaptiveThreshold(
+      blurred,
+      thresh,
+      255,
+      cv.ADAPTIVE_THRESH_GAUSSIAN_C,
+      cv.THRESH_BINARY_INV,
+      31,
+      10
+    );
+    cv.findContours(thresh, contours, hierarchy, cv.RETR_CCOMP, cv.CHAIN_APPROX_SIMPLE);
+
+    const frameArea = w * h;
+    const minArea = Math.max(24, frameArea * 0.00018);
+    const maxArea = Math.max(minArea + 50, frameArea * 0.022);
+
+    for (let i = 0; i < contours.size(); i++) {
+      const cnt = contours.get(i);
+      const area = cv.contourArea(cnt, false);
+      if (area < minArea || area > maxArea) {
+        cnt.delete();
+        continue;
+      }
+
+      const rect = cv.boundingRect(cnt);
+      const aspect = rect.width / Math.max(1, rect.height);
+      const fillRatio = area / Math.max(1, rect.width * rect.height);
+      const peri = cv.arcLength(cnt, true);
+      const approx = new cv.Mat();
+      cv.approxPolyDP(cnt, approx, 0.045 * peri, true);
+
+      if (aspect >= 0.62 && aspect <= 1.58 && fillRatio >= 0.66 && approx.rows >= 4 && approx.rows <= 7) {
+        const mom = cv.moments(cnt, false);
+        const cx = mom.m00 !== 0 ? mom.m10 / mom.m00 : rect.x + rect.width / 2;
+        const cy = mom.m00 !== 0 ? mom.m01 / mom.m00 : rect.y + rect.height / 2;
+
+        const pad = Math.max(3, Math.round(Math.max(rect.width, rect.height) * 0.45));
+        const qx0 = Math.max(0, rect.x - pad);
+        const qy0 = Math.max(0, rect.y - pad);
+        const qx1 = Math.min(w, rect.x + rect.width + pad);
+        const qy1 = Math.min(h, rect.y + rect.height + pad);
+
+        let outerSum = 0;
+        let outerCount = 0;
+        const gData = gray.data;
+        for (let py = qy0; py < qy1; py += 2) {
+          const rowOff = py * w;
+          for (let px = qx0; px < qx1; px += 2) {
+            if (px >= rect.x - 1 && px <= rect.x + rect.width + 1 && py >= rect.y - 1 && py <= rect.y + rect.height + 1) {
+              continue;
+            }
+            outerSum += gData[rowOff + px];
+            outerCount++;
+          }
+        }
+        const outerMean = outerCount > 0 ? outerSum / outerCount : 0;
+
+        if (outerMean > 110) {
+          markers.push({
+            x: cx,
+            y: cy,
+            area,
+            size: (rect.width + rect.height) / 2,
+            boundingBox: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+            fillRatio,
+            quietZoneLuma: Math.round(outerMean)
+          });
+        }
+      }
+
+      approx.delete();
+      cnt.delete();
+    }
+  } finally {
+    src.delete();
+    gray.delete();
+    blurred.delete();
+    thresh.delete();
+    paperEdges.delete();
+    contours.delete();
+    hierarchy.delete();
+    paperContours.delete();
+    paperHierarchy.delete();
+  }
+
+  return { paperBoundary, markers };
+}
+
+function detectPaperAndMarkersFallback(canvasEl) {
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
+  const imgData = ctx.getImageData(0, 0, w, h).data;
+  const luma = new Float32Array(w * h);
+  let sum = 0;
+  for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+    const v = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+    luma[p] = v;
+    sum += v;
+  }
+  const avgLuma = sum / (w * h);
+  const darkCutoff = Math.max(42, Math.min(135, avgLuma * 0.56));
+  const visited = new Uint8Array(w * h);
+  const minArea = Math.max(20, Math.round(w * h * 0.00016));
+  const maxArea = Math.max(minArea + 60, Math.round(w * h * 0.022));
+  const markers = [];
+
+  for (let y0 = 2; y0 < h - 2; y0++) {
+    for (let x0 = 2; x0 < w - 2; x0++) {
+      const start = y0 * w + x0;
+      if (visited[start] || luma[start] >= darkCutoff) continue;
+      const queue = [start];
+      visited[start] = 1;
+      let head = 0, area = 0, sumX = 0, sumY = 0;
+      let minX = w, maxX = 0, minY = h, maxY = 0;
+
+      while (head < queue.length) {
+        const curr = queue[head++];
+        const x = curr % w;
+        const y = (curr - x) / w;
+        area++;
+        sumX += x;
+        sumY += y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (area > maxArea) break;
+
+        if (x > 1 && !visited[curr - 1] && luma[curr - 1] < darkCutoff) { visited[curr - 1] = 1; queue.push(curr - 1); }
+        if (x + 1 < w - 1 && !visited[curr + 1] && luma[curr + 1] < darkCutoff) { visited[curr + 1] = 1; queue.push(curr + 1); }
+        if (y > 1 && !visited[curr - w] && luma[curr - w] < darkCutoff) { visited[curr - w] = 1; queue.push(curr - w); }
+        if (y + 1 < h - 1 && !visited[curr + w] && luma[curr + w] < darkCutoff) { visited[curr + w] = 1; queue.push(curr + w); }
+      }
+
+      if (area < minArea || area > maxArea) continue;
+      const bw = maxX - minX + 1;
+      const bh = maxY - minY + 1;
+      const aspect = bw / bh;
+      const fill = area / (bw * bh);
+      if (aspect >= 0.62 && aspect <= 1.58 && fill >= 0.65) {
+        markers.push({
+          x: sumX / area,
+          y: sumY / area,
+          area,
+          size: (bw + bh) / 2,
+          boundingBox: { x: minX, y: minY, width: bw, height: bh },
+          fillRatio: fill,
+          quietZoneLuma: Math.round(avgLuma)
+        });
+      }
+    }
+  }
+
+  return { paperBoundary: null, markers };
+}
+
+function decodeQrWithLocation(canvasEl) {
+  if (typeof jsQR !== "function") return null;
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
+  const frame = ctx.getImageData(0, 0, w, h);
+  const code = jsQR(frame.data, w, h, { inversionAttempts: "attemptBoth" });
+  if (!code || !code.data) return null;
+
+  const loc = code.location;
+  const cx = (loc.topLeftCorner.x + loc.topRightCorner.x + loc.bottomRightCorner.x + loc.bottomLeftCorner.x) / 4;
+  const cy = (loc.topLeftCorner.y + loc.topRightCorner.y + loc.bottomRightCorner.y + loc.bottomLeftCorner.y) / 4;
+  return { data: code.data, center: { x: cx, y: cy } };
+}
+
+/* ==================== PERSPECTIVE WARP (OPENCV.JS + HOMOGRAPHY FALLBACK) ==================== */
 function computeHomographyFromCanonical(dstW, dstH, quad) {
   const src = [[0, 0], [dstW, 0], [dstW, dstH], [0, dstH]];
   const dst = [
@@ -577,38 +675,68 @@ function computeHomographyFromCanonical(dstW, dstH, quad) {
 }
 
 function warpQuadToCanonicalCanvas(sourceCanvas, quad) {
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = WARP_W;
+  outCanvas.height = WARP_H;
+
+  if (isOpenCvReady()) {
+    const src = cv.imread(sourceCanvas);
+    const dst = new cv.Mat();
+    const srcPts = cv.matFromArray(4, 1, cv.CV_32FC2, [
+      quad.tl.x, quad.tl.y,
+      quad.tr.x, quad.tr.y,
+      quad.br.x, quad.br.y,
+      quad.bl.x, quad.bl.y
+    ]);
+    const dstPts = cv.matFromArray(4, 1, cv.CV_32FC2, [
+      0, 0,
+      WARP_W, 0,
+      WARP_W, WARP_H,
+      0, WARP_H
+    ]);
+    const M = cv.getPerspectiveTransform(srcPts, dstPts);
+    try {
+      cv.warpPerspective(
+        src,
+        dst,
+        M,
+        new cv.Size(WARP_W, WARP_H),
+        cv.INTER_LINEAR,
+        cv.BORDER_CONSTANT,
+        new cv.Scalar(255, 255, 255, 255)
+      );
+      cv.imshow(outCanvas, dst);
+      return outCanvas;
+    } finally {
+      src.delete();
+      dst.delete();
+      srcPts.delete();
+      dstPts.delete();
+      M.delete();
+    }
+  }
+
   const srcW = sourceCanvas.width;
   const srcH = sourceCanvas.height;
   const srcCtx = sourceCanvas.getContext("2d", { willReadFrequently: true });
   const srcImg = srcCtx.getImageData(0, 0, srcW, srcH).data;
-
-  const outCanvas = document.createElement("canvas");
-  outCanvas.width = WARP_W;
-  outCanvas.height = WARP_H;
   const outCtx = outCanvas.getContext("2d");
   const outImg = outCtx.createImageData(WARP_W, WARP_H);
   const outData = outImg.data;
-
   const H = computeHomographyFromCanonical(WARP_W, WARP_H, quad);
-  const h0 = H[0], h1 = H[1], h2 = H[2];
-  const h3 = H[3], h4 = H[4], h5 = H[5];
-  const h6 = H[6], h7 = H[7];
 
   for (let v = 0; v < WARP_H; v++) {
     const rowBase = v * WARP_W * 4;
-    const numXBase = h1 * v + h2;
-    const numYBase = h4 * v + h5;
-    const denBase = h7 * v + 1;
-
+    const numXBase = H[1] * v + H[2];
+    const numYBase = H[4] * v + H[5];
+    const denBase = H[7] * v + 1;
     for (let u = 0; u < WARP_W; u++) {
-      const den = h6 * u + denBase;
-      const sx = (h0 * u + numXBase) / den;
-      const sy = (h3 * u + numYBase) / den;
-
+      const den = H[6] * u + denBase;
+      const sx = (H[0] * u + numXBase) / den;
+      const sy = (H[3] * u + numYBase) / den;
       const ix = sx | 0;
       const iy = sy | 0;
       const dstIdx = rowBase + u * 4;
-
       if (ix >= 0 && ix < srcW - 1 && iy >= 0 && iy < srcH - 1) {
         const fx = sx - ix;
         const fy = sy - iy;
@@ -616,12 +744,10 @@ function warpQuadToCanonicalCanvas(sourceCanvas, quad) {
         const w10 = fx * (1 - fy);
         const w01 = (1 - fx) * fy;
         const w11 = fx * fy;
-
         const p00 = (iy * srcW + ix) * 4;
         const p10 = p00 + 4;
         const p01 = p00 + srcW * 4;
         const p11 = p01 + 4;
-
         outData[dstIdx] = srcImg[p00] * w00 + srcImg[p10] * w10 + srcImg[p01] * w01 + srcImg[p11] * w11;
         outData[dstIdx + 1] = srcImg[p00 + 1] * w00 + srcImg[p10 + 1] * w10 + srcImg[p01 + 1] * w01 + srcImg[p11 + 1] * w11;
         outData[dstIdx + 2] = srcImg[p00 + 2] * w00 + srcImg[p10 + 2] * w10 + srcImg[p01 + 2] * w01 + srcImg[p11 + 2] * w11;
@@ -634,12 +760,680 @@ function warpQuadToCanonicalCanvas(sourceCanvas, quad) {
       }
     }
   }
-
   outCtx.putImageData(outImg, 0, 0);
   return outCanvas;
 }
 
-/* ==================== CAMERA STREAM & AUTO ALIGNMENT ==================== */
+/* ==================== 2. ROW & COLUMN MARKER + BUBBLE DETECTION ==================== */
+function detectRowAndColumnMarkers(warpedCanvas, expectedItemCount) {
+  const w = warpedCanvas.width;
+  const h = warpedCanvas.height;
+  const rowMarkers = [];
+  const colMarkers = [];
+
+  if (!isOpenCvReady()) {
+    return { questionRows: [], rowMarkers, colMarkers, detectedCandidateCount: 0 };
+  }
+
+  const src = cv.imread(warpedCanvas);
+  const gray = new cv.Mat();
+  const blurred = new cv.Mat();
+  const bw = new cv.Mat();
+  const contours = new cv.MatVector();
+  const hierarchy = new cv.Mat();
+
+  try {
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    cv.GaussianBlur(gray, blurred, new cv.Size(3, 3), 0);
+    cv.adaptiveThreshold(
+      blurred,
+      bw,
+      255,
+      cv.ADAPTIVE_THRESH_GAUSSIAN_C,
+      cv.THRESH_BINARY_INV,
+      21,
+      8
+    );
+    cv.findContours(bw, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+
+    for (let i = 0; i < contours.size(); i++) {
+      const cnt = contours.get(i);
+      const area = cv.contourArea(cnt, false);
+      const rect = cv.boundingRect(cnt);
+      if (area < 12 || area > 900) {
+        cnt.delete();
+        continue;
+      }
+
+      const aspect = rect.width / Math.max(1, rect.height);
+      const mom = cv.moments(cnt, false);
+      const cx = mom.m00 !== 0 ? mom.m10 / mom.m00 : rect.x + rect.width / 2;
+      const cy = mom.m00 !== 0 ? mom.m01 / mom.m00 : rect.y + rect.height / 2;
+
+      /* Horizontal row ticks (wider than tall) */
+      if (
+        aspect >= 1.6 &&
+        rect.width >= 8 && rect.width <= 36 &&
+        rect.height >= 3 && rect.height <= 14 &&
+        cy > h * 0.12 && cy < h * 0.96
+      ) {
+        rowMarkers.push({ x: cx, y: cy, width: rect.width, height: rect.height, area });
+      }
+
+      /* Vertical column ticks (taller than wide) */
+      if (
+        aspect <= 0.65 &&
+        rect.height >= 8 && rect.height <= 36 &&
+        rect.width >= 3 && rect.width <= 14 &&
+        cy > h * 0.08 && cy < h * 0.92
+      ) {
+        colMarkers.push({ x: cx, y: cy, width: rect.width, height: rect.height, area });
+      }
+
+      cnt.delete();
+    }
+  } finally {
+    src.delete();
+    gray.delete();
+    blurred.delete();
+    bw.delete();
+    contours.delete();
+    hierarchy.delete();
+  }
+
+  rowMarkers.sort((a, b) => a.y - b.y);
+  const uniqueRows = [];
+  for (const rm of rowMarkers) {
+    if (!uniqueRows.some(u => Math.abs(u.y - rm.y) < 7 && Math.abs(u.x - rm.x) < 40)) {
+      uniqueRows.push(rm);
+    }
+  }
+
+  colMarkers.sort((a, b) => a.x - b.x);
+  const uniqueCols = [];
+  for (const cm of colMarkers) {
+    if (!uniqueCols.some(u => Math.abs(u.x - cm.x) < 7 && Math.abs(u.y - cm.y) < 45)) {
+      uniqueCols.push(cm);
+    }
+  }
+
+  const questionRows = [];
+  const rowsToBuild = Math.min(expectedItemCount || uniqueRows.length, uniqueRows.length);
+
+  for (let idx = 0; idx < rowsToBuild; idx++) {
+    const rMark = uniqueRows[idx];
+    const qNum = idx + 1;
+
+    const colsNearRow = uniqueCols
+      .filter(c => c.x > rMark.x)
+      .sort((a, b) => Math.abs(a.y - rMark.y) - Math.abs(b.y - rMark.y))
+      .slice(0, 5)
+      .sort((a, b) => a.x - b.x);
+
+    const hasFiveCols = colsNearRow.length === 5;
+    const baseLeftX = hasFiveCols ? colsNearRow[0].x : rMark.x + 28;
+    const baseSpan = hasFiveCols ? Math.max(40, colsNearRow[4].x - colsNearRow[0].x) : w * 0.32;
+    const step = baseSpan / 4;
+    const r = Math.max(7, Math.min(14, step * 0.34));
+
+    const choices = CHOICES.map((letter, cIdx) => {
+      const cx = hasFiveCols ? colsNearRow[cIdx].x : baseLeftX + cIdx * step;
+      const cy = rMark.y;
+      return {
+        question: qNum,
+        letter,
+        choiceIndex: cIdx,
+        cx,
+        cy,
+        r,
+        interiorR: Math.max(3.2, r * 0.46),
+        ringInnerR: r * 0.88,
+        ringOuterR: r * 1.28,
+        rowMarker: rMark,
+        colMarker: hasFiveCols ? colsNearRow[cIdx] : null,
+        markerMatched: hasFiveCols
+      };
+    });
+
+    questionRows.push({
+      questionNumber: qNum,
+      yCenter: rMark.y,
+      rowMarker: rMark,
+      colMarkers: colsNearRow,
+      hasFiveCols,
+      boundingBox: {
+        x: Math.round(choices[0].cx - r),
+        y: Math.round(rMark.y - r),
+        width: Math.round((choices[4].cx + r) - (choices[0].cx - r)),
+        height: Math.round(r * 2)
+      },
+      detectedBubbleCount: hasFiveCols ? 5 : colsNearRow.length,
+      choices
+    });
+  }
+
+  return {
+    questionRows,
+    rowMarkers: uniqueRows,
+    colMarkers: uniqueCols,
+    detectedCandidateCount: uniqueRows.length + uniqueCols.length
+  };
+}
+
+function detectDynamicBubblesAndRows(warpedCanvas, expectedItemCount) {
+  const markerResult = detectRowAndColumnMarkers(warpedCanvas, expectedItemCount);
+  if (markerResult.questionRows.length > 0) {
+    return {
+      ...markerResult,
+      source: "row-col-markers"
+    };
+  }
+
+  const w = warpedCanvas.width;
+  const h = warpedCanvas.height;
+  const rawBlobs = [];
+
+  if (isOpenCvReady()) {
+    const src = cv.imread(warpedCanvas);
+    const gray = new cv.Mat();
+    const blurred = new cv.Mat();
+    const bw = new cv.Mat();
+    const contours = new cv.MatVector();
+    const hierarchy = new cv.Mat();
+
+    try {
+      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+      cv.GaussianBlur(gray, blurred, new cv.Size(3, 3), 0);
+      cv.adaptiveThreshold(blurred, bw, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 25, 8);
+      cv.findContours(bw, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+
+      const minDim = Math.max(7, w * 0.011);
+      const maxDim = Math.min(34, w * 0.042);
+
+      for (let i = 0; i < contours.size(); i++) {
+        const cnt = contours.get(i);
+        const area = cv.contourArea(cnt, false);
+        const rect = cv.boundingRect(cnt);
+        const aspect = rect.width / Math.max(1, rect.height);
+        const peri = cv.arcLength(cnt, true);
+        const circularity = peri > 0 ? (4 * Math.PI * area) / (peri * peri) : 0;
+
+        if (
+          rect.width >= minDim && rect.width <= maxDim &&
+          rect.height >= minDim && rect.height <= maxDim &&
+          aspect >= 0.68 && aspect <= 1.48 &&
+          circularity >= 0.45 &&
+          rect.y > h * 0.09 && rect.y < h * 0.97 &&
+          rect.x > w * 0.06 && rect.x < w * 0.96
+        ) {
+          const mom = cv.moments(cnt, false);
+          const cx = mom.m00 !== 0 ? mom.m10 / mom.m00 : rect.x + rect.width / 2;
+          const cy = mom.m00 !== 0 ? mom.m01 / mom.m00 : rect.y + rect.height / 2;
+          const r = Math.max(4.5, (rect.width + rect.height) / 4);
+          rawBlobs.push({ cx, cy, r, boundingBox: rect });
+        }
+        cnt.delete();
+      }
+    } finally {
+      src.delete();
+      gray.delete();
+      blurred.delete();
+      bw.delete();
+      contours.delete();
+      hierarchy.delete();
+    }
+  }
+
+  rawBlobs.sort((a, b) => a.cy - b.cy);
+  const rowBands = [];
+  const rowTol = Math.max(8, h * 0.014);
+
+  for (const blob of rawBlobs) {
+    const band = rowBands.find(b => Math.abs(b.meanY - blob.cy) <= rowTol);
+    if (!band) {
+      rowBands.push({ meanY: blob.cy, items: [blob] });
+    } else {
+      band.items.push(blob);
+      band.meanY = band.items.reduce((s, item) => s + item.cy, 0) / band.items.length;
+    }
+  }
+
+  const questionRows = [];
+  let qCounter = 1;
+
+  for (const band of rowBands) {
+    band.items.sort((a, b) => a.cx - b.cx);
+    const groups = [];
+    let currGroup = [];
+    for (const item of band.items) {
+      if (!currGroup.length) {
+        currGroup.push(item);
+      } else {
+        const prev = currGroup[currGroup.length - 1];
+        if (item.cx - prev.cx > w * 0.085 && currGroup.length >= 3) {
+          groups.push(currGroup);
+          currGroup = [item];
+        } else {
+          currGroup.push(item);
+        }
+      }
+    }
+    if (currGroup.length) groups.push(currGroup);
+
+    for (const grp of groups) {
+      if (qCounter > expectedItemCount || grp.length < 3) continue;
+      const firstX = grp[0].cx;
+      const lastX = grp[grp.length - 1].cx;
+      const step = Math.max(24, lastX - firstX) / 4;
+      const avgY = grp.reduce((s, g) => s + g.cy, 0) / grp.length;
+      const avgR = grp.reduce((s, g) => s + g.r, 0) / grp.length;
+
+      const choices = CHOICES.map((letter, idx) => {
+        const estX = grp.length === 5 ? grp[idx].cx : firstX + idx * step;
+        const matchedBlob = grp.find(g => Math.abs(g.cx - estX) <= step * 0.45);
+        const cx = matchedBlob ? matchedBlob.cx : estX;
+        const cy = matchedBlob ? matchedBlob.cy : avgY;
+        const r = matchedBlob ? matchedBlob.r : avgR;
+        return {
+          question: qCounter,
+          letter,
+          choiceIndex: idx,
+          cx,
+          cy,
+          r,
+          interiorR: Math.max(3.2, r * 0.46),
+          ringInnerR: r * 0.88,
+          ringOuterR: r * 1.28,
+          markerMatched: false
+        };
+      });
+
+      questionRows.push({
+        questionNumber: qCounter++,
+        yCenter: avgY,
+        hasFiveCols: grp.length === 5,
+        boundingBox: {
+          x: Math.round(choices[0].cx - avgR),
+          y: Math.round(avgY - avgR),
+          width: Math.round((choices[4].cx + avgR) - (choices[0].cx - avgR)),
+          height: Math.round(avgR * 2)
+        },
+        detectedBubbleCount: grp.length,
+        choices
+      });
+    }
+  }
+
+  return {
+    questionRows,
+    rowMarkers: markerResult.rowMarkers,
+    colMarkers: markerResult.colMarkers,
+    detectedCandidateCount: rawBlobs.length,
+    source: "bubble-contours"
+  };
+}
+
+/* ==================== 3. SHADING MEASUREMENTS & ANSWER EXTRACTION ==================== */
+function buildAdaptiveLuma(imgData, w, h) {
+  const raw = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
+    raw[p] = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+  }
+
+  const blockSize = 24;
+  const bw = Math.max(1, Math.ceil(w / blockSize));
+  const bh = Math.max(1, Math.ceil(h / blockSize));
+  const blockMax = new Float32Array(bw * bh).fill(255);
+
+  for (let by = 0; by < bh; by++) {
+    for (let bx = 0; bx < bw; bx++) {
+      let maxVal = 0;
+      const yStart = by * blockSize;
+      const yEnd = Math.min(h, yStart + blockSize);
+      const xStart = bx * blockSize;
+      const xEnd = Math.min(w, xStart + blockSize);
+      for (let y = yStart; y < yEnd; y += 2) {
+        const rowOff = y * w;
+        for (let x = xStart; x < xEnd; x += 2) {
+          const v = raw[rowOff + x];
+          if (v > maxVal) maxVal = v;
+        }
+      }
+      blockMax[by * bw + bx] = maxVal || 255;
+    }
+  }
+
+  const norm = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const by = Math.min(bh - 1, Math.floor(y / blockSize));
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      const bx = Math.min(bw - 1, Math.floor(x / blockSize));
+      const bg = blockMax[by * bw + bx];
+      const scale = bg > 40 ? 240 / bg : 1;
+      norm[rowOff + x] = Math.max(0, Math.min(255, raw[rowOff + x] * scale));
+    }
+  }
+  return norm;
+}
+
+function sampleInteriorMetrics(luma, w, h, cx, cy, interiorR, darkCutoff) {
+  const x0 = Math.max(0, Math.floor(cx - interiorR));
+  const x1 = Math.min(w - 1, Math.ceil(cx + interiorR));
+  const y0 = Math.max(0, Math.floor(cy - interiorR));
+  const y1 = Math.min(h - 1, Math.ceil(cy + interiorR));
+  const r2 = interiorR * interiorR;
+
+  let sum = 0, totalPixels = 0, darkPixels = 0;
+  for (let y = y0; y <= y1; y++) {
+    const dy = y - cy;
+    const rowOff = y * w;
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx;
+      if (dx * dx + dy * dy <= r2) {
+        const val = luma[rowOff + x];
+        sum += val;
+        totalPixels++;
+        if (val < darkCutoff) darkPixels++;
+      }
+    }
+  }
+  return {
+    meanLuma: totalPixels > 0 ? sum / totalPixels : 240,
+    fillDensity: totalPixels > 0 ? darkPixels / totalPixels : 0
+  };
+}
+
+function sampleAnnulusLuma(luma, w, h, cx, cy, innerR, outerR) {
+  const x0 = Math.max(0, Math.floor(cx - outerR));
+  const x1 = Math.min(w - 1, Math.ceil(cx + outerR));
+  const y0 = Math.max(0, Math.floor(cy - outerR));
+  const y1 = Math.min(h - 1, Math.ceil(cy + outerR));
+  const in2 = innerR * innerR;
+  const out2 = outerR * outerR;
+
+  let sum = 0, count = 0;
+  for (let y = y0; y <= y1; y++) {
+    const dy = y - cy;
+    const rowOff = y * w;
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= in2 && d2 <= out2) {
+        sum += luma[rowOff + x];
+        count++;
+      }
+    }
+  }
+  return count > 0 ? sum / count : 240;
+}
+
+/* ==================== 4. UNIFIED FRAME DETECTION DATA MODEL & VALIDATION ==================== */
+function extractFrameDetectionData(originalCanvas, warpedCanvas, warpQuad, paperBoundary, keyObj) {
+  const expectedItems = keyObj ? Number(keyObj.numItems) || 0 : 0;
+  const w = warpedCanvas.width;
+  const h = warpedCanvas.height;
+
+  const ctx = warpedCanvas.getContext("2d", { willReadFrequently: true });
+  const imgData = ctx.getImageData(0, 0, w, h).data;
+  const luma = buildAdaptiveLuma(imgData, w, h);
+
+  const sensitivity = Math.max(25, Math.min(90, parseInt(document.getElementById("contrastInput").value, 10) || 48));
+  const shadeDeltaReq = Math.max(16, sensitivity * 0.56);
+  const minFillDensityReq = Math.max(0.24, Math.min(0.62, 0.72 - sensitivity * 0.0045));
+  const darkPixelCutoff = Math.max(110, 215 - sensitivity * 0.8);
+
+  const dynamicGrid = detectDynamicBubblesAndRows(warpedCanvas, expectedItems);
+  const rowByQ = new Map(dynamicGrid.questionRows.map(r => [r.questionNumber, r]));
+
+  const questionRows = [];
+  let validCount = 0;
+  let mistakeCount = 0;
+
+  for (let q = 1; q <= expectedItems; q++) {
+    const foundRow = rowByQ.get(q);
+    const lowConfidenceRow = !foundRow || foundRow.detectedBubbleCount < 4;
+
+    const baseChoices = foundRow
+      ? foundRow.choices
+      : CHOICES.map((letter, idx) => ({
+          question: q,
+          letter,
+          choiceIndex: idx,
+          cx: w * (0.18 + idx * 0.14),
+          cy: h * (0.14 + (q / Math.max(1, expectedItems)) * 0.78),
+          r: 10,
+          interiorR: 4.6,
+          ringInnerR: 8.8,
+          ringOuterR: 12.8,
+          markerMatched: false
+        }));
+
+    const measuredChoices = baseChoices.map(b => {
+      const interior = sampleInteriorMetrics(luma, w, h, b.cx, b.cy, b.interiorR, darkPixelCutoff);
+      const surroundLuma = sampleAnnulusLuma(luma, w, h, b.cx, b.cy, b.ringInnerR, b.ringOuterR);
+      const darknessDelta = surroundLuma - interior.meanLuma;
+      return {
+        ...b,
+        interiorMeanLuma: Math.round(interior.meanLuma * 10) / 10,
+        fillDensity: Math.round(interior.fillDensity * 1000) / 1000,
+        surroundLuma: Math.round(surroundLuma * 10) / 10,
+        darknessDelta: Math.round(darknessDelta * 10) / 10,
+        isShaded: false,
+        activeMistake: false
+      };
+    });
+
+    const rowMedianDelta = median(measuredChoices.map(s => s.darknessDelta));
+    const rowMedianDensity = median(measuredChoices.map(s => s.fillDensity));
+
+    let shadedCandidates = measuredChoices.filter(s => {
+      const aboveRowDelta = s.darknessDelta - rowMedianDelta;
+      const aboveRowDensity = s.fillDensity - rowMedianDensity;
+      return (
+        s.fillDensity >= minFillDensityReq &&
+        s.darknessDelta >= shadeDeltaReq &&
+        (aboveRowDelta >= Math.max(10, shadeDeltaReq * 0.42) || aboveRowDensity >= 0.16)
+      );
+    });
+
+    if (shadedCandidates.length > 1) {
+      const sorted = [...shadedCandidates].sort(
+        (a, b) => (b.fillDensity + b.darknessDelta * 0.01) - (a.fillDensity + a.darknessDelta * 0.01)
+      );
+      if (
+        sorted[0].fillDensity >= 0.65 &&
+        sorted[1].fillDensity < minFillDensityReq + 0.10 &&
+        (sorted[0].darknessDelta - sorted[1].darknessDelta) > 28
+      ) {
+        shadedCandidates = [sorted[0]];
+      }
+    }
+
+    let selectedAnswer = "";
+    let isMistake = false;
+    const rowFlags = [];
+
+    if (lowConfidenceRow) {
+      rowFlags.push("UNCONFIRMED_ROW_OR_COL_MARKERS");
+    }
+
+    if (shadedCandidates.length > 1) {
+      isMistake = true;
+      mistakeCount++;
+      rowFlags.push("MULTIPLE_SHADED");
+      shadedCandidates.forEach(sc => {
+        const target = measuredChoices.find(m => m.letter === sc.letter);
+        if (target) {
+          target.isShaded = true;
+          target.activeMistake = true;
+        }
+      });
+    } else if (shadedCandidates.length === 1) {
+      const hit = shadedCandidates[0];
+      const target = measuredChoices.find(m => m.letter === hit.letter);
+      if (target) target.isShaded = true;
+
+      if (hit.fillDensity < minFillDensityReq + 0.08 || hit.darknessDelta < shadeDeltaReq + 8) {
+        rowFlags.push("LIGHT_OR_PARTIAL_SHADING");
+      }
+      selectedAnswer = hit.letter;
+      validCount++;
+    }
+
+    questionRows.push({
+      questionNumber: q,
+      boundingBox: foundRow ? foundRow.boundingBox : null,
+      detectedBubbleCount: foundRow ? foundRow.detectedBubbleCount : 0,
+      selectedAnswer,
+      isMistake,
+      needsManualReview: rowFlags.length > 0,
+      validationFlags: rowFlags,
+      choices: measuredChoices
+    });
+  }
+
+  const quadValid = Boolean(warpQuad && isValidConvexQuad(warpQuad.tl, warpQuad.tr, warpQuad.br, warpQuad.bl, 20, 20));
+  const model = {
+    timestamp: new Date().toISOString(),
+    engine: isOpenCvReady() ? "OpenCV.js + Canvas API" : "Canvas API Fallback",
+    detectionSource: dynamicGrid.source,
+    canonicalSize: { width: w, height: h },
+    paperBoundary,
+    registrationMarkers: quadValid ? warpQuad : null,
+    rowMarkers: dynamicGrid.rowMarkers,
+    colMarkers: dynamicGrid.colMarkers,
+    quadValid,
+    detectedCandidateCount: dynamicGrid.detectedCandidateCount,
+    detectedRowsCount: dynamicGrid.questionRows.length,
+    expectedItems,
+    validCount,
+    mistakeCount,
+    questionRows,
+    globalValidationFlags: []
+  };
+
+  validateDetectionModel(model, originalCanvas);
+  return model;
+}
+
+function validateDetectionModel(model, originalCanvas) {
+  const flags = [];
+  if (!model.quadValid) flags.push("FOUR_CORNER_ALIGNMENT_UNCERTAIN");
+  if (!model.paperBoundary && originalCanvas) flags.push("PAPER_BOUNDARY_ESTIMATED");
+  if (model.expectedItems > 0 && model.detectedRowsCount < Math.max(1, Math.floor(model.expectedItems * 0.5))) {
+    flags.push("LOW_ROW_DETECTION_CONFIDENCE");
+  }
+  const flaggedRows = model.questionRows.filter(r => r.needsManualReview).length;
+  if (flaggedRows > 0) flags.push(`${flaggedRows}_ITEM(S)_FLAGGED_FOR_REVIEW`);
+  model.globalValidationFlags = flags;
+  return model;
+}
+
+/* ==================== OVERLAY RENDERING FROM DETECTION MODEL ==================== */
+function renderOverlaysFromModel(model, warpedCanvas) {
+  const canvas = document.getElementById("scanCanvas");
+  canvas.width = warpedCanvas.width;
+  canvas.height = warpedCanvas.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(warpedCanvas, 0, 0);
+
+  if (!model) return;
+
+  for (const row of model.questionRows) {
+    for (const choice of row.choices) {
+      if (row.isMistake && choice.activeMistake) {
+        ctx.fillStyle = "rgba(220, 38, 38, 0.30)";
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(choice.cx, choice.cy, Math.max(4.5, choice.r * 0.72), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (!row.isMistake && row.selectedAnswer === choice.letter) {
+        ctx.fillStyle = "rgba(22, 163, 74, 0.28)";
+        ctx.strokeStyle = "#16a34a";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(choice.cx, choice.cy, Math.max(4.5, choice.r * 0.72), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      if (row.needsManualReview && !row.isMistake && row.selectedAnswer !== choice.letter && choice.markerMatched) {
+        ctx.strokeStyle = "#d97706";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(choice.cx, choice.cy, choice.r * 0.85, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function applyDetectionModelToForm(model, keyObj) {
+  clearAllAnswers();
+  const warnBox = document.getElementById("reviewWarningBox");
+
+  if (!model || !model.quadValid) {
+    if (warnBox) {
+      warnBox.innerText =
+        "Alignment warning: 4 corner markers were not reliably validated. Use Manual / Guided 4-Corner Adjust below before saving grades.";
+      warnBox.classList.remove("hidden");
+    }
+    updateScanSummaryCounts();
+    return;
+  }
+
+  for (const row of model.questionRows) {
+    const q = row.questionNumber;
+    if (row.isMistake) {
+      const errs = row.choices.filter(c => c.activeMistake).map(c => c.letter);
+      setRowState(q, errs, true, row.needsManualReview);
+    } else if (row.selectedAnswer) {
+      setAnswer(q, row.selectedAnswer, row.needsManualReview);
+    } else if (row.needsManualReview) {
+      setRowState(q, [], false, true);
+    }
+  }
+
+  if (warnBox) {
+    if (model.globalValidationFlags.length > 0) {
+      warnBox.innerText =
+        `Manual review recommended (${model.globalValidationFlags.join(", ")}). Verify highlighted rows before saving.`;
+      warnBox.classList.remove("hidden");
+    } else {
+      warnBox.classList.add("hidden");
+    }
+  }
+
+  const unansweredCount = Math.max(0, keyObj.numItems - model.validCount - model.mistakeCount);
+  document.getElementById("scanStatus").innerText =
+    `[${model.engine} • ${model.detectionSource}] Rows: ${model.detectedRowsCount}/${keyObj.numItems} • ` +
+    `${model.validCount} shaded (green) • ${unansweredCount} unanswered • ${model.mistakeCount} multi-shaded (red) • ${reviewItems.size} review flagged.`;
+}
+
+function rescanCapturedImage() {
+  const keyObj = getActiveKey();
+  if (!capturedWarpedCanvas || !keyObj) return;
+
+  const model = extractFrameDetectionData(
+    capturedOriginalCanvas,
+    capturedWarpedCanvas,
+    activeWarpQuad,
+    activePaperBoundary,
+    keyObj
+  );
+  currentDetectionModel = model;
+  applyDetectionModelToForm(model, keyObj);
+  renderOverlaysFromModel(model, capturedWarpedCanvas);
+
+  if (diagnosticEnabled) {
+    renderDiagnosticReport(keyObj, model);
+  }
+}
+
+/* ==================== LIVE CAMERA STREAM & FRAME PROCESSING ==================== */
 async function startCamera() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     return alert("Camera access is not supported in this browser context.");
@@ -665,9 +1459,9 @@ async function startCamera() {
     document.getElementById("manualSnapBtn").disabled = false;
     document.getElementById("rearmAutoBtn").disabled = false;
     document.getElementById("stopCamBtn").disabled = false;
-    document.getElementById("autoBadge").innerText = "Scanning frame for 4 corner markers + QR...";
+    document.getElementById("autoBadge").innerText = "Scanning live frame via OpenCV.js...";
     document.getElementById("scanStatus").innerText =
-      "Perspective auto-scanner active: supports single sheets and 4-up sheets at any tilt or angle.";
+      "Live image-to-code loop active: extracts paper boundary, 4 corner markers, and QR key dynamically.";
 
     watchTimer = setInterval(checkCornersAndAutoScan, 180);
   } catch (err) {
@@ -679,10 +1473,9 @@ function rearmAutoScan() {
   autoScanDone = false;
   alignedStreak = 0;
   lastDecodedQrRaw = "";
-  multiSheetWarps = [];
   hideManualFallback();
   clearLiveOverlay();
-  document.getElementById("autoBadge").innerText = "Scanning frame for 4 corner markers + QR...";
+  document.getElementById("autoBadge").innerText = "Scanning live frame via OpenCV.js...";
 }
 
 function stopCamera() {
@@ -702,7 +1495,7 @@ function clearLiveOverlay() {
   oc.getContext("2d").clearRect(0, 0, oc.width, oc.height);
 }
 
-function drawLiveDetectionOverlay(quad, locked) {
+function drawLiveDetectionOverlay(quad, paperBoundary, locked) {
   const oc = document.getElementById("liveOverlayCanvas");
   const video = document.getElementById("cameraVideo");
   if (!oc || !video.videoWidth) return;
@@ -712,7 +1505,6 @@ function drawLiveDetectionOverlay(quad, locked) {
   oc.height = Math.max(1, Math.round(rect.height));
   const ctx = oc.getContext("2d");
   ctx.clearRect(0, 0, oc.width, oc.height);
-  if (!quad) return;
 
   const videoAspect = video.videoWidth / video.videoHeight;
   const boxAspect = oc.width / oc.height;
@@ -733,6 +1525,26 @@ function drawLiveDetectionOverlay(quad, locked) {
     x: (pt.x / workCanvas.width) * renderW + offsetX,
     y: (pt.y / workCanvas.height) * renderH + offsetY
   });
+
+  if (paperBoundary) {
+    const pTL = mapPt(paperBoundary.tl);
+    const pTR = mapPt(paperBoundary.tr);
+    const pBR = mapPt(paperBoundary.br);
+    const pBL = mapPt(paperBoundary.bl);
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(pTL.x, pTL.y);
+    ctx.lineTo(pTR.x, pTR.y);
+    ctx.lineTo(pBR.x, pBR.y);
+    ctx.lineTo(pBL.x, pBL.y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  if (!quad) return;
 
   const tl = mapPt(quad.tl);
   const tr = mapPt(quad.tr);
@@ -774,9 +1586,16 @@ function checkCornersAndAutoScan() {
   const qrHit = decodeQrWithLocation(workCanvas);
   if (qrHit && qrHit.data) applyQrKeySelection(qrHit.data);
 
-  const imgData = workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height).data;
-  const fourUpQuads = findFourUpSheetQuads(imgData, workCanvas.width, workCanvas.height);
-  let quad = findSheetQuadAnywhere(imgData, workCanvas.width, workCanvas.height);
+  const detected = isOpenCvReady()
+    ? detectPaperAndMarkersWithOpenCv(workCanvas)
+    : detectPaperAndMarkersFallback(workCanvas);
+
+  let quad = assembleQuadFromCandidates(
+    detected.markers,
+    workCanvas.width * 0.20,
+    workCanvas.height * 0.22,
+    true
+  );
   if (quad && qrHit && qrHit.center) {
     quad = orientQuadUsingQr(quad, qrHit.center);
   }
@@ -784,39 +1603,28 @@ function checkCornersAndAutoScan() {
   const badge = document.getElementById("autoBadge");
   const keyObj = getActiveKey();
 
-  if (fourUpQuads.length >= 3 && keyObj) {
-    alignedStreak++;
-    drawLiveDetectionOverlay(fourUpQuads[0].quad, alignedStreak >= 2);
-    badge.innerText = `4-Up (${fourUpQuads.length} sheets) locked (${alignedStreak}/3)...`;
-    if (alignedStreak >= 3) {
-      autoScanDone = true;
-      badge.innerText = "Warping & grading...";
-      captureAndWarpFrame(video, quad, fourUpQuads);
-    }
-  } else if (quad && keyObj) {
-    alignedStreak++;
-    drawLiveDetectionOverlay(quad, alignedStreak >= 2);
-    badge.innerText = `4 corners locked (${alignedStreak}/3) — holding steady...`;
+  drawLiveDetectionOverlay(quad, detected.paperBoundary, Boolean(quad && alignedStreak >= 2));
 
+  if (quad && keyObj) {
+    alignedStreak++;
+    badge.innerText = `4 markers locked (${alignedStreak}/3) — holding steady...`;
     if (alignedStreak >= 3) {
       autoScanDone = true;
-      badge.innerText = "Perspective-warping & grading...";
-      captureAndWarpFrame(video, quad, []);
+      badge.innerText = "Warping & converting frame to structured OMR data...";
+      captureAndWarpFrame(video, quad, detected.paperBoundary);
     }
   } else if (quad && !keyObj) {
     alignedStreak = 0;
-    drawLiveDetectionOverlay(quad, false);
-    badge.innerText = "4 corners found — select or scan QR for Subject & Key";
+    badge.innerText = "4 markers found — select or scan QR for Subject & Key";
   } else {
     alignedStreak = 0;
-    drawLiveDetectionOverlay(null, false);
     badge.innerText = qrHit
       ? "QR detected — bring all 4 black corner squares into view"
       : "Keep all 4 black corner squares in view (or tap Capture & Auto-Find)";
   }
 }
 
-function captureAndWarpFrame(video, detectedWorkQuad, fourUpQuads = []) {
+function captureAndWarpFrame(video, detectedWorkQuad, workPaperBoundary) {
   const snap = document.createElement("canvas");
   snap.width = Math.min(1440, video.videoWidth);
   snap.height = Math.round(snap.width * (video.videoHeight / video.videoWidth));
@@ -826,47 +1634,26 @@ function captureAndWarpFrame(video, detectedWorkQuad, fourUpQuads = []) {
   const scaledQuad = detectedWorkQuad ? {
     tl: { x: detectedWorkQuad.tl.x * scale, y: detectedWorkQuad.tl.y * scale },
     tr: { x: detectedWorkQuad.tr.x * scale, y: detectedWorkQuad.tr.y * scale },
-    bl: { x: detectedWorkQuad.bl.x * scale, y: detectedWorkQuad.bl.y * scale },
-    br: { x: detectedWorkQuad.br.x * scale, y: detectedWorkQuad.br.y * scale }
+    br: { x: detectedWorkQuad.br.x * scale, y: detectedWorkQuad.br.y * scale },
+    bl: { x: detectedWorkQuad.bl.x * scale, y: detectedWorkQuad.bl.y * scale }
+  } : null;
+
+  const scaledPaper = workPaperBoundary ? {
+    tl: { x: workPaperBoundary.tl.x * scale, y: workPaperBoundary.tl.y * scale },
+    tr: { x: workPaperBoundary.tr.x * scale, y: workPaperBoundary.tr.y * scale },
+    br: { x: workPaperBoundary.br.x * scale, y: workPaperBoundary.br.y * scale },
+    bl: { x: workPaperBoundary.bl.x * scale, y: workPaperBoundary.bl.y * scale }
   } : null;
 
   rawSnapshotCanvas = snap;
   capturedOriginalCanvas = snap;
   manualQuad = scaledQuad;
   activeWarpQuad = scaledQuad;
-  multiSheetWarps = [];
+  activePaperBoundary = scaledPaper;
+  capturedWarpedCanvas = warpQuadToCanonicalCanvas(snap, scaledQuad);
 
-  if (fourUpQuads && fourUpQuads.length >= 3) {
-    multiSheetWarps = fourUpQuads.map(entry => ({
-      slot: entry.slot,
-      quad: {
-        tl: { x: entry.quad.tl.x * scale, y: entry.quad.tl.y * scale },
-        tr: { x: entry.quad.tr.x * scale, y: entry.quad.tr.y * scale },
-        bl: { x: entry.quad.bl.x * scale, y: entry.quad.bl.y * scale },
-        br: { x: entry.quad.br.x * scale, y: entry.quad.br.y * scale }
-      },
-      canvas: warpQuadToCanonicalCanvas(snap, {
-        tl: { x: entry.quad.tl.x * scale, y: entry.quad.tl.y * scale },
-        tr: { x: entry.quad.tr.x * scale, y: entry.quad.tr.y * scale },
-        bl: { x: entry.quad.bl.x * scale, y: entry.quad.bl.y * scale },
-        br: { x: entry.quad.br.x * scale, y: entry.quad.br.y * scale }
-      })
-    }));
-  }
-
-  const primaryCanvas = multiSheetWarps.length
-    ? multiSheetWarps[0].canvas
-    : warpQuadToCanonicalCanvas(snap, scaledQuad);
-
-  if (multiSheetWarps.length) {
-    activeWarpQuad = multiSheetWarps[0].quad;
-  }
-
-  capturedWarpedCanvas = primaryCanvas;
   rescanCapturedImage();
-  document.getElementById("autoBadge").innerText = multiSheetWarps.length
-    ? `Scanned 4-Up (${multiSheetWarps.length} sheets)! Tap 'Scan Another Sheet' next.`
-    : "Scanned! Tap 'Scan Another Sheet' for next paper";
+  document.getElementById("autoBadge").innerText = "Scanned! Tap 'Scan Another Sheet' for next paper";
 }
 
 /* ==================== MANUAL / GUIDED FALLBACK CAPTURE ==================== */
@@ -878,8 +1665,7 @@ function captureManualFallback() {
   const snap = document.createElement("canvas");
   snap.width = Math.min(1440, video.videoWidth);
   snap.height = Math.round(snap.width * (video.videoHeight / video.videoWidth));
-  const sCtx = snap.getContext("2d", { willReadFrequently: true });
-  sCtx.drawImage(video, 0, 0, snap.width, snap.height);
+  snap.getContext("2d", { willReadFrequently: true }).drawImage(video, 0, 0, snap.width, snap.height);
 
   rawSnapshotCanvas = snap;
   capturedOriginalCanvas = snap;
@@ -887,19 +1673,12 @@ function captureManualFallback() {
   const qrHit = decodeQrWithLocation(snap);
   if (qrHit && qrHit.data) applyQrKeySelection(qrHit.data);
 
-  const imgData = sCtx.getImageData(0, 0, snap.width, snap.height).data;
-  const fourUpQuads = findFourUpSheetQuads(imgData, snap.width, snap.height);
-  if (fourUpQuads.length >= 3) {
-    multiSheetWarps = fourUpQuads.map(entry => ({
-      slot: entry.slot,
-      quad: entry.quad,
-      canvas: warpQuadToCanonicalCanvas(snap, entry.quad)
-    }));
-  } else {
-    multiSheetWarps = [];
-  }
+  const cvDet = isOpenCvReady()
+    ? detectPaperAndMarkersWithOpenCv(snap)
+    : detectPaperAndMarkersFallback(snap);
 
-  let detected = findSheetQuadAnywhere(imgData, snap.width, snap.height);
+  activePaperBoundary = cvDet.paperBoundary;
+  let detected = assembleQuadFromCandidates(cvDet.markers, snap.width * 0.20, snap.height * 0.22, true);
   if (detected && qrHit && qrHit.center) {
     detected = orientQuadUsingQr(detected, qrHit.center);
   }
@@ -918,7 +1697,7 @@ function captureManualFallback() {
 
   if (!detected) {
     document.getElementById("scanStatus").innerText =
-      "Alignment warning: automatic 4-corner detection was uncertain. Drag the 4 corner markers onto the black squares and tap Re-Warp & Grade.";
+      "Alignment warning: automatic 4-corner registration was uncertain. Drag TL, TR, BR, and BL onto the black squares and tap Re-Warp & Grade.";
   }
   document.getElementById("autoBadge").innerText = detected
     ? "Captured & auto-warped! Adjust corners below if needed."
@@ -1066,308 +1845,7 @@ function initManualQuadDragHandlers() {
   window.addEventListener("touchend", onUp);
 }
 
-/* ==================== 2. MASTER COORDINATE MAP & BUBBLE RECOGNITION ==================== */
-function buildMasterBubbleMap(numItems, width = WARP_W, height = WARP_H) {
-  const colSizes = getColumnSizes(numItems);
-  const numCols = colSizes.length;
-  const maxRows = Math.max(...colSizes, 1);
-
-  const gridLeft = width * MASTER_COORDINATE_MAP.frameLeftRatio;
-  const gridRight = width * MASTER_COORDINATE_MAP.frameRightRatio;
-  const gridTop = height * MASTER_COORDINATE_MAP.frameTopRatio;
-  const gridBottom = height * MASTER_COORDINATE_MAP.frameBottomRatio;
-
-  const colGap = numCols > 1 ? width * MASTER_COORDINATE_MAP.columnGapRatio : 0;
-  const totalColW = (gridRight - gridLeft - colGap * (numCols - 1)) / numCols;
-
-  const numLabelW = totalColW * MASTER_COORDINATE_MAP.questionLabelWidthRatio;
-  const choicesW = totalColW - numLabelW;
-  const choicePitch = choicesW / 5;
-
-  const headerH = (gridBottom - gridTop) * MASTER_COORDINATE_MAP.columnHeaderHeightRatio;
-  const bodyTop = gridTop + headerH;
-  const rowPitch = (gridBottom - bodyTop) / maxRows;
-
-  const rawR = Math.min(choicePitch, rowPitch) * MASTER_COORDINATE_MAP.bubbleRadiusScale;
-  const bubbleRadius = Math.max(
-    MASTER_COORDINATE_MAP.minBubbleRadiusPx,
-    Math.min(MASTER_COORDINATE_MAP.maxBubbleRadiusPx, rawR)
-  );
-
-  const itemsMap = new Map();
-  let qNum = 1;
-
-  for (let c = 0; c < numCols; c++) {
-    const colLeft = gridLeft + c * (totalColW + colGap);
-    const choicesStartX = colLeft + numLabelW + choicePitch * 0.5;
-    const rowsInCol = colSizes[c];
-
-    for (let r = 0; r < rowsInCol && qNum <= numItems; r++) {
-      const currentQ = qNum++;
-      const cy = bodyTop + (r + 0.5) * rowPitch;
-      const bubbles = CHOICES.map((letter, idx) => ({
-        question: currentQ,
-        letter,
-        choiceIndex: idx,
-        cx: choicesStartX + idx * choicePitch,
-        cy,
-        r: bubbleRadius,
-        interiorR: Math.max(3.5, bubbleRadius * 0.46),
-        ringInnerR: bubbleRadius * 0.88,
-        ringOuterR: bubbleRadius * 1.28
-      }));
-      itemsMap.set(currentQ, bubbles);
-    }
-  }
-
-  return {
-    width,
-    height,
-    numItems,
-    bubbleRadius,
-    itemsMap
-  };
-}
-
-function buildAdaptiveLuma(imgData, w, h) {
-  const raw = new Float32Array(w * h);
-  for (let i = 0, p = 0; i < imgData.length; i += 4, p++) {
-    raw[p] = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
-  }
-
-  const blockSize = 24;
-  const bw = Math.max(1, Math.ceil(w / blockSize));
-  const bh = Math.max(1, Math.ceil(h / blockSize));
-  const blockMax = new Float32Array(bw * bh).fill(255);
-
-  for (let by = 0; by < bh; by++) {
-    for (let bx = 0; bx < bw; bx++) {
-      let maxVal = 0;
-      const yStart = by * blockSize;
-      const yEnd = Math.min(h, yStart + blockSize);
-      const xStart = bx * blockSize;
-      const xEnd = Math.min(w, xStart + blockSize);
-      for (let y = yStart; y < yEnd; y += 2) {
-        const rowOff = y * w;
-        for (let x = xStart; x < xEnd; x += 2) {
-          const v = raw[rowOff + x];
-          if (v > maxVal) maxVal = v;
-        }
-      }
-      blockMax[by * bw + bx] = maxVal || 255;
-    }
-  }
-
-  const norm = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) {
-    const by = Math.min(bh - 1, Math.floor(y / blockSize));
-    const rowOff = y * w;
-    for (let x = 0; x < w; x++) {
-      const bx = Math.min(bw - 1, Math.floor(x / blockSize));
-      const bg = blockMax[by * bw + bx];
-      const scale = bg > 40 ? 240 / bg : 1;
-      norm[rowOff + x] = Math.max(0, Math.min(255, raw[rowOff + x] * scale));
-    }
-  }
-
-  return norm;
-}
-
-function sampleInteriorMetrics(luma, w, h, cx, cy, interiorR, darkCutoff) {
-  const x0 = Math.max(0, Math.floor(cx - interiorR));
-  const x1 = Math.min(w - 1, Math.ceil(cx + interiorR));
-  const y0 = Math.max(0, Math.floor(cy - interiorR));
-  const y1 = Math.min(h - 1, Math.ceil(cy + interiorR));
-  const r2 = interiorR * interiorR;
-
-  let sum = 0;
-  let totalPixels = 0;
-  let darkPixels = 0;
-
-  for (let y = y0; y <= y1; y++) {
-    const dy = y - cy;
-    const rowOff = y * w;
-    for (let x = x0; x <= x1; x++) {
-      const dx = x - cx;
-      if (dx * dx + dy * dy <= r2) {
-        const val = luma[rowOff + x];
-        sum += val;
-        totalPixels++;
-        if (val < darkCutoff) darkPixels++;
-      }
-    }
-  }
-
-  const meanLuma = totalPixels > 0 ? sum / totalPixels : 240;
-  const fillDensity = totalPixels > 0 ? darkPixels / totalPixels : 0;
-  return { meanLuma, fillDensity };
-}
-
-function sampleAnnulusLuma(luma, w, h, cx, cy, innerR, outerR) {
-  const x0 = Math.max(0, Math.floor(cx - outerR));
-  const x1 = Math.min(w - 1, Math.ceil(cx + outerR));
-  const y0 = Math.max(0, Math.floor(cy - outerR));
-  const y1 = Math.min(h - 1, Math.ceil(cy + outerR));
-  const in2 = innerR * innerR;
-  const out2 = outerR * outerR;
-
-  let sum = 0;
-  let count = 0;
-  for (let y = y0; y <= y1; y++) {
-    const dy = y - cy;
-    const rowOff = y * w;
-    for (let x = x0; x <= x1; x++) {
-      const dx = x - cx;
-      const d2 = dx * dx + dy * dy;
-      if (d2 >= in2 && d2 <= out2) {
-        sum += luma[rowOff + x];
-        count++;
-      }
-    }
-  }
-  return count > 0 ? sum / count : 240;
-}
-
-function drawMasterOverlayOnCanvas(ctx, coordMap, shadedMap, mistakeSet) {
-  const { itemsMap, bubbleRadius } = coordMap;
-  for (const [q, rowBubbles] of itemsMap.entries()) {
-    const isMistake = mistakeSet.has(q);
-    const chosenLetter = shadedMap[q] || "";
-
-    rowBubbles.forEach(b => {
-      const markMistake = isMistake && b.activeMistake;
-      const markSingle = !isMistake && chosenLetter === b.letter;
-      if (!markMistake && !markSingle) return;
-
-      ctx.fillStyle = markMistake ? "rgba(220, 38, 38, 0.30)" : "rgba(22, 163, 74, 0.28)";
-      ctx.strokeStyle = markMistake ? "#dc2626" : "#16a34a";
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(b.cx, b.cy, Math.max(4.5, bubbleRadius * 0.72), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    });
-  }
-}
-
-function rescanCapturedImage() {
-  const keyObj = getActiveKey();
-  if (!capturedWarpedCanvas || !keyObj) return;
-
-  const canvas = document.getElementById("scanCanvas");
-  canvas.width = capturedWarpedCanvas.width;
-  canvas.height = capturedWarpedCanvas.height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(capturedWarpedCanvas, 0, 0);
-
-  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  const w = canvas.width;
-  const h = canvas.height;
-
-  const luma = buildAdaptiveLuma(imgData, w, h);
-  const sensitivity = Math.max(25, Math.min(90, parseInt(document.getElementById("contrastInput").value, 10) || 48));
-
-  /* Adaptive thresholds scaled by user sensitivity (25..90) */
-  const shadeDeltaReq = Math.max(16, sensitivity * 0.56);
-  const minFillDensityReq = Math.max(0.24, Math.min(0.62, 0.72 - sensitivity * 0.0045));
-  const darkPixelCutoff = Math.max(110, 215 - sensitivity * 0.8);
-
-  clearAllAnswers();
-
-  const coordMap = buildMasterBubbleMap(keyObj.numItems, w, h);
-  const { itemsMap } = coordMap;
-
-  let validCount = 0;
-  let mistakeCount = 0;
-  const overlayShaded = {};
-  const overlayMistakes = new Set();
-  const diagnostics = [];
-
-  for (let q = 1; q <= keyObj.numItems; q++) {
-    const rowBubbles = itemsMap.get(q);
-    if (!rowBubbles) continue;
-
-    const sampled = rowBubbles.map(b => {
-      const interior = sampleInteriorMetrics(luma, w, h, b.cx, b.cy, b.interiorR, darkPixelCutoff);
-      const surroundLuma = sampleAnnulusLuma(luma, w, h, b.cx, b.cy, b.ringInnerR, b.ringOuterR);
-      const darknessDelta = surroundLuma - interior.meanLuma;
-      return {
-        ...b,
-        interiorMeanLuma: interior.meanLuma,
-        fillDensity: interior.fillDensity,
-        surroundLuma,
-        darknessDelta,
-        activeMistake: false
-      };
-    });
-
-    const rowMedianDelta = median(sampled.map(s => s.darknessDelta));
-    const rowMedianDensity = median(sampled.map(s => s.fillDensity));
-
-    const candidates = sampled.map(s => {
-      const aboveRowDelta = s.darknessDelta - rowMedianDelta;
-      const aboveRowDensity = s.fillDensity - rowMedianDensity;
-      const isCandidate =
-        s.fillDensity >= minFillDensityReq &&
-        s.darknessDelta >= shadeDeltaReq &&
-        (aboveRowDelta >= Math.max(10, shadeDeltaReq * 0.42) || aboveRowDensity >= 0.16);
-      return { ...s, isCandidate };
-    });
-
-    const shadedList = candidates.filter(c => c.isCandidate);
-
-    /* Filter out stray pencil marks if one bubble is overwhelmingly darker/denser than others */
-    let finalShaded = shadedList;
-    if (shadedList.length > 1) {
-      const sorted = [...shadedList].sort((a, b) => (b.fillDensity + b.darknessDelta * 0.01) - (a.fillDensity + a.darknessDelta * 0.01));
-      const top = sorted[0];
-      const second = sorted[1];
-      if (top.fillDensity >= 0.65 && second.fillDensity < minFillDensityReq + 0.10 && (top.darknessDelta - second.darknessDelta) > 28) {
-        finalShaded = [top];
-      }
-    }
-
-    let detectedAnswer = "";
-    if (finalShaded.length > 1) {
-      finalShaded.forEach(fs => {
-        const target = sampled.find(item => item.letter === fs.letter);
-        if (target) target.activeMistake = true;
-      });
-      setRowState(q, finalShaded.map(s => s.letter), true);
-      overlayMistakes.add(q);
-      mistakeCount++;
-      detectedAnswer = "MISTAKE";
-    } else if (finalShaded.length === 1) {
-      const hit = finalShaded[0];
-      setAnswer(q, hit.letter);
-      overlayShaded[q] = hit.letter;
-      validCount++;
-      detectedAnswer = hit.letter;
-    } else {
-      detectedAnswer = "UNANSWERED";
-    }
-
-    diagnostics.push({
-      question: q,
-      detectedAnswer,
-      keyAnswer: (keyObj.answers && keyObj.answers[q - 1]) || "",
-      choices: sampled
-    });
-  }
-
-  lastBubbleDiagnostics = diagnostics;
-  drawMasterOverlayOnCanvas(ctx, coordMap, overlayShaded, overlayMistakes);
-
-  const unansweredCount = Math.max(0, keyObj.numItems - validCount - mistakeCount);
-  document.getElementById("scanStatus").innerText =
-    `Scan complete: ${validCount} detected (green), ${unansweredCount} unanswered, ${mistakeCount} multi-shaded (red) out of ${keyObj.numItems} items.`;
-
-  if (diagnosticEnabled) {
-    renderDiagnosticReport(keyObj, coordMap, diagnostics);
-  }
-}
-
-/* ==================== 3. DEBUGGING & VALIDATION MODE ==================== */
+/* ==================== 5. DIAGNOSTIC & VALIDATION INSPECTOR ==================== */
 function toggleDiagnosticMode() {
   diagnosticEnabled = !diagnosticEnabled;
   const btn = document.getElementById("diagToggleBtn");
@@ -1375,25 +1853,23 @@ function toggleDiagnosticMode() {
   if (btn) btn.innerText = `Diagnostic Mode: ${diagnosticEnabled ? "ON" : "OFF"}`;
   if (panel) panel.classList.toggle("hidden", !diagnosticEnabled);
 
-  if (diagnosticEnabled) {
-    const keyObj = getActiveKey();
-    if (capturedWarpedCanvas && keyObj) {
-      const coordMap = buildMasterBubbleMap(keyObj.numItems, capturedWarpedCanvas.width, capturedWarpedCanvas.height);
-      renderDiagnosticReport(keyObj, coordMap, lastBubbleDiagnostics);
-    }
+  if (diagnosticEnabled && currentDetectionModel) {
+    renderDiagnosticReport(getActiveKey(), currentDetectionModel);
   }
 }
 
-function renderDiagnosticReport(keyObj, coordMap, diagnostics) {
+function renderDiagnosticReport(keyObj, model) {
   const origCanvas = document.getElementById("diagOriginalCanvas");
   const gridCanvas = document.getElementById("diagGridCanvas");
   const tableBox = document.getElementById("diagScoresTable");
   const warpInfo = document.getElementById("diagWarpInfo");
 
-  if (warpInfo && activeWarpQuad) {
+  if (warpInfo) {
+    const quad = model.registrationMarkers;
     const fmtPt = (p) => p ? `(${Math.round(p.x)},${Math.round(p.y)})` : "(n/a)";
-    warpInfo.innerText =
-      `Canonical ${coordMap.width}×${coordMap.height} • TL${fmtPt(activeWarpQuad.tl)} TR${fmtPt(activeWarpQuad.tr)} BR${fmtPt(activeWarpQuad.br)} BL${fmtPt(activeWarpQuad.bl)}`;
+    warpInfo.innerText = quad
+      ? `${model.engine} • TL${fmtPt(quad.tl)} TR${fmtPt(quad.tr)} BR${fmtPt(quad.br)} BL${fmtPt(quad.bl)}`
+      : `${model.engine} • Unvalidated Quad`;
   }
 
   if (origCanvas && capturedOriginalCanvas) {
@@ -1402,8 +1878,21 @@ function renderDiagnosticReport(keyObj, coordMap, diagnostics) {
     const oCtx = origCanvas.getContext("2d");
     oCtx.drawImage(capturedOriginalCanvas, 0, 0);
 
-    if (activeWarpQuad) {
-      const { tl, tr, br, bl } = activeWarpQuad;
+    if (model.paperBoundary) {
+      const pb = model.paperBoundary;
+      oCtx.strokeStyle = "#eab308";
+      oCtx.lineWidth = Math.max(2, origCanvas.width * 0.003);
+      oCtx.beginPath();
+      oCtx.moveTo(pb.tl.x, pb.tl.y);
+      oCtx.lineTo(pb.tr.x, pb.tr.y);
+      oCtx.lineTo(pb.br.x, pb.br.y);
+      oCtx.lineTo(pb.bl.x, pb.bl.y);
+      oCtx.closePath();
+      oCtx.stroke();
+    }
+
+    if (model.registrationMarkers) {
+      const { tl, tr, br, bl } = model.registrationMarkers;
       oCtx.strokeStyle = "#2563eb";
       oCtx.lineWidth = Math.max(3, origCanvas.width * 0.004);
       oCtx.beginPath();
@@ -1420,7 +1909,6 @@ function renderDiagnosticReport(keyObj, coordMap, diagnostics) {
         { label: "BR", pt: br },
         { label: "BL", pt: bl }
       ].forEach(m => {
-        if (!m.pt) return;
         oCtx.fillStyle = "#16a34a";
         oCtx.beginPath();
         oCtx.arc(m.pt.x, m.pt.y, Math.max(10, origCanvas.width * 0.015), 0, Math.PI * 2);
@@ -1438,37 +1926,42 @@ function renderDiagnosticReport(keyObj, coordMap, diagnostics) {
     const gCtx = gridCanvas.getContext("2d");
     gCtx.drawImage(capturedWarpedCanvas, 0, 0);
 
-    for (const [, rowBubbles] of coordMap.itemsMap.entries()) {
-      rowBubbles.forEach(b => {
-        /* Outer bubble ring */
-        gCtx.strokeStyle = "rgba(37, 99, 235, 0.7)";
+    for (const row of model.questionRows) {
+      if (row.boundingBox) {
+        gCtx.strokeStyle = row.needsManualReview ? "rgba(217, 119, 6, 0.55)" : "rgba(100, 116, 139, 0.35)";
+        gCtx.lineWidth = 1;
+        gCtx.strokeRect(row.boundingBox.x, row.boundingBox.y, row.boundingBox.width, row.boundingBox.height);
+      }
+      for (const b of row.choices) {
+        gCtx.strokeStyle = "rgba(37, 99, 235, 0.75)";
         gCtx.lineWidth = 1.2;
         gCtx.beginPath();
         gCtx.arc(b.cx, b.cy, b.r, 0, Math.PI * 2);
         gCtx.stroke();
 
-        /* Interior ROI disk */
         gCtx.strokeStyle = "rgba(22, 163, 74, 0.9)";
-        gCtx.lineWidth = 1.2;
+        gCtx.lineWidth = 1.1;
         gCtx.beginPath();
         gCtx.arc(b.cx, b.cy, b.interiorR, 0, Math.PI * 2);
         gCtx.stroke();
-      });
+      }
     }
   }
 
-  if (tableBox && Array.isArray(diagnostics) && diagnostics.length) {
-    const rowsHtml = diagnostics.map(d => {
-      const cells = d.choices.map(c => {
+  if (tableBox && model.questionRows.length) {
+    const keyArr = keyObj ? normalizeAnswersArray(keyObj.answers, keyObj.numItems) : [];
+    const rowsHtml = model.questionRows.map(r => {
+      const cells = r.choices.map(c => {
         const pct = Math.round(c.fillDensity * 100);
         const delta = Math.round(c.darknessDelta);
-        const mark = c.activeMistake ? " [ERR]" : (d.detectedAnswer === c.letter ? " *" : "");
+        const mark = c.activeMistake ? " [ERR]" : (r.selectedAnswer === c.letter ? " *" : "");
         return `<td>${c.letter}: <strong>${pct}%</strong> (Δ${delta})${mark}</td>`;
       }).join("");
-      const matchBadge = d.keyAnswer
-        ? (d.detectedAnswer === d.keyAnswer ? "MATCH" : "DIFF")
-        : "—";
-      return `<tr><td><strong>Q${d.question}</strong></td>${cells}<td><strong>${escapeHtml(d.detectedAnswer)}</strong></td><td>Key: ${escapeHtml(d.keyAnswer || "—")} (${matchBadge})</td></tr>`;
+      const detectedLabel = r.isMistake ? "MISTAKE" : (r.selectedAnswer || "UNANSWERED");
+      const expected = keyArr[r.questionNumber - 1] || "";
+      const keyStatus = expected ? (detectedLabel === expected ? "MATCH" : "DIFF") : "—";
+      const flagText = r.validationFlags.length ? ` [${r.validationFlags.join(", ")}]` : "";
+      return `<tr><td><strong>Q${r.questionNumber}</strong></td>${cells}<td><strong>${escapeHtml(detectedLabel)}</strong>${escapeHtml(flagText)}</td><td>Key: ${escapeHtml(expected || "—")} (${keyStatus})</td></tr>`;
     }).join("");
 
     tableBox.innerHTML = `
@@ -1561,6 +2054,14 @@ async function submitGrade() {
   const section = document.getElementById("sectionInput").value.trim();
   const studentName = document.getElementById("studentNameInput").value.trim();
   if (!section || !studentName) return alert("Enter both Section and Student Name.");
+
+  if (reviewItems.size > 0) {
+    const revStr = Array.from(reviewItems).sort((a, b) => a - b).join(", ");
+    const proceedReview = confirm(
+      `Some items were flagged for manual review (${revStr}). Have you verified them?\n\nContinue saving score?`
+    );
+    if (!proceedReview) return;
+  }
 
   if (mistakeItems.size > 0) {
     const listStr = Array.from(mistakeItems).sort((a, b) => a - b).join(", ");
