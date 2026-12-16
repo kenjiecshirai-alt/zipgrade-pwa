@@ -88,8 +88,8 @@
 
       try {
         const job = JSON.parse(raw);
-        document.title = `${job.subject} — ${job.testType} (${job.paperLabel} • ${job.layoutLabel})`;
-        summary.innerHTML = `<strong>${job.school}</strong> • ${job.subject} — ${job.testType} (${job.paperLabel} • ${job.layoutLabel})`;
+        document.title = `${job.subject} — ${job.testType} (${job.paperLabel})`;
+        summary.innerHTML = `<strong>${job.school}</strong> • ${job.subject} — ${job.testType} (${job.paperLabel})`;
         ruleEl.textContent = `
           @media print {
             @page { size: ${job.pageCssSize}; margin: 6mm; }
