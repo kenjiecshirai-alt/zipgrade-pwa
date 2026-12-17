@@ -441,10 +441,13 @@
   </div>
 
   <!-- SYSTEM 2: 2-UP LANDSCAPE PRINTABLE SHEET PREVIEW -->
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;" class="no-print">
+  <div class="card" id="previewSectionCard">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;" class="no-print">
       <h3 style="margin:0;">2. 2-Up Landscape Preview (2 ZipGrades on 1 Paper)</h3>
-      <span class="hint" style="margin:0;">Print at 100% scale ("Actual Size") in Landscape orientation</span>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="hint" style="margin:0;">Print at 100% scale ("Actual Size") in Landscape orientation</span>
+        <button type="button" class="secondary" onclick="window.print()">Print Preview Now</button>
+      </div>
     </div>
     <div class="sheet-preview-wrap">
       <div class="nup-sheet layout-2up-land paper-short" id="twoUpLandscapeSheet"></div>
@@ -454,7 +457,7 @@
   <!-- SYSTEM 3: SAVED ANSWER KEYS LIST FOR CHECKING PAPERS -->
   <div class="card no-print">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-      <h3 style="margin:0;">3. Saved Answer Keys (Select Subject &amp; Test Type to Check Papers)</h3>
+      <h3 style="margin:0;">3. Saved Answer Keys (Select Subject &amp; Test Type to Check Papers or Reprint ZipGrades)</h3>
       <span class="hint" style="margin:0;">Total saved keys: <strong id="savedKeysCount">0</strong></span>
     </div>
 
@@ -733,6 +736,32 @@
     window.location.href = "./index.html";
   }
 
+  function regenerateZipGradeForKey(keyId, autoPrint = true) {
+    const found = (appData.keys || []).find(k => k.keyId === keyId);
+    if (!found) return;
+
+    currentPreviewKeyId = found.keyId;
+    document.getElementById("builderSubject").value = found.subject || "";
+    document.getElementById("builderTestType").value = found.testType || "";
+    document.getElementById("builderNumItems").value = Number(found.numItems) || 60;
+
+    renderTwoUpLandscapeSheet();
+    showAlert(
+      "builderAlert",
+      `Regenerated 2-Up Landscape ZipGrade sheet for "${found.subject} — ${found.testType}" (${found.numItems} items, Key ID: ${found.keyId}).`,
+      true
+    );
+
+    const previewCard = document.getElementById("previewSectionCard");
+    if (previewCard) {
+      previewCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    if (autoPrint) {
+      setTimeout(() => window.print(), 250);
+    }
+  }
+
   function loadKeyIntoBuilder(keyId) {
     const found = (appData.keys || []).find(k => k.keyId === keyId);
     if (!found) return;
@@ -806,6 +835,7 @@
           </div>
           <div class="saved-key-actions">
             <button type="button" class="success" onclick="useKeyForChecking('${escapeHtml(k.keyId)}')">Use to Check Papers</button>
+            <button type="button" class="secondary" onclick="regenerateZipGradeForKey('${escapeHtml(k.keyId)}', true)">Reprint ZipGrade</button>
             <button type="button" class="secondary" onclick="loadKeyIntoBuilder('${escapeHtml(k.keyId)}')">Edit / Preview</button>
             <button type="button" class="secondary" onclick="deleteSavedKey('${escapeHtml(k.keyId)}')">Delete</button>
           </div>
