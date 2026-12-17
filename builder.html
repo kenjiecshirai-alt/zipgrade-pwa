@@ -436,7 +436,7 @@
     </div>
     <div id="builderAlert" class="alert hidden"></div>
 
-    <h4 style="margin-top:16px;">Answer Key Selection (Click A–E Bubbles or Type 1–5)</h4>
+    <h4 style="margin-top:16px;">Answer Key Selection (Click A–E Bubbles or Type 1–5 • Enter / Arrow Keys to Navigate)</h4>
     <div id="builderKeyGrid" class="bubble-list"></div>
   </div>
 
@@ -481,6 +481,16 @@
   let builderAnswers = {};
   let currentPreviewKeyId = "KEY_" + Date.now().toString(36).toUpperCase();
 
+  function focusKeyNumInput(q) {
+    const count = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 60));
+    const clampedQ = Math.max(1, Math.min(count, q));
+    const target = document.getElementById(`key_n_q${clampedQ}`);
+    if (target) {
+      target.focus();
+      target.select();
+    }
+  }
+
   function syncKeyRowUi(q) {
     const selected = builderAnswers[q] || "";
     CHOICES.forEach(ch => {
@@ -514,7 +524,7 @@
             ${bubbles}
             <span class="hint" id="keyAnsLabel_${q}">${selected || "—"}</span>
           </div>
-          <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="key_n_q${q}" value="${numVal}" placeholder="1-5" oninput="onKeyNumInput(${q}, this)">
+          <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="key_n_q${q}" value="${numVal}" placeholder="1-5" oninput="onKeyNumInput(${q}, this)" onkeydown="onKeyNumKeyDown(${q}, event)">
         </div>`;
     }
   }
@@ -537,6 +547,16 @@
       syncKeyRowUi(q);
     } else {
       inp.value = builderAnswers[q] ? (LETTER_TO_NUM[builderAnswers[q]] || "") : "";
+    }
+  }
+
+  function onKeyNumKeyDown(q, ev) {
+    if (ev.key === "Enter" || ev.key === "ArrowDown" || ev.key === "ArrowRight") {
+      ev.preventDefault();
+      focusKeyNumInput(q + 1);
+    } else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
+      ev.preventDefault();
+      focusKeyNumInput(q - 1);
     }
   }
 
