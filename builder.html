@@ -3,160 +3,296 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DRANHS ZipGrade Suite — Create Key & Sheet (Landscape)</title>
+  <title>DRANHS ZipGrade Suite — 2-Up Landscape Builder</title>
   <link rel="stylesheet" href="./css/styles.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-    .sheet-preview-box {
-      margin-top: 14px;
-      padding: 16px;
+    .sheet-preview-wrap {
+      overflow-x: auto;
       background: #e2e8f0;
+      padding: 14px;
       border-radius: 10px;
-      overflow: auto;
+      margin-top: 12px;
     }
 
-    /* Landscape sheet canvas (wider than tall) */
-    .omr-sheet.landscape-sheet {
+    .nup-sheet {
       position: relative;
-      width: 980px;
-      min-height: 740px;
       margin: 0 auto;
+      padding: 4mm;
       background: #ffffff;
-      color: #0f172a;
-      padding: 36px 40px 34px 40px;
-      box-sizing: border-box;
-      border: 1px solid #cbd5e1;
-      font-family: Arial, sans-serif;
-    }
-
-    /* 4 Corner Registration Markers with Quiet Zones */
-    .reg-corner {
-      position: absolute;
-      width: 24px;
-      height: 24px;
-      background: #000000;
-      border: 4px solid #ffffff;
-      box-shadow: 0 0 0 2px #ffffff;
-    }
-    .reg-tl { top: 12px; left: 12px; }
-    .reg-tr { top: 12px; right: 12px; }
-    .reg-bl { bottom: 12px; left: 12px; }
-    .reg-br { bottom: 12px; right: 12px; }
-
-    .sheet-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      border-bottom: 2px solid #0f172a;
-      padding-bottom: 8px;
-      margin-bottom: 12px;
-    }
-    .sheet-meta-lines {
-      flex: 1;
-      font-size: 13px;
-      line-height: 1.45;
-    }
-    .sheet-qr-box {
-      width: 84px;
-      text-align: center;
-      font-size: 10px;
-      flex-shrink: 0;
-    }
-
-    /* Landscape uses 2 or 3 side-by-side columns comfortably */
-    .sheet-columns {
+      color: #000000;
+      border: 1px solid #94a3b8;
       display: grid;
-      gap: 22px;
-      align-items: start;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr;
+      gap: 4mm;
+      box-sizing: border-box;
+      font-family: Arial, Helvetica, sans-serif;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .sheet-columns.cols-2 { grid-template-columns: repeat(2, 1fr); }
-    .sheet-columns.cols-3 { grid-template-columns: repeat(3, 1fr); }
 
-    .col-block {
+    /* Landscape paper dimensions (Width x Height) */
+    .nup-sheet.layout-2up-land.paper-short {
+      width: 279.4mm; /* 11 in */
+      height: 215.9mm; /* 8.5 in */
+    }
+    .nup-sheet.layout-2up-land.paper-long {
+      width: 330.2mm; /* 13 in */
+      height: 215.9mm; /* 8.5 in */
+    }
+    .nup-sheet.layout-2up-land.paper-a4 {
+      width: 297mm;
+      height: 210mm;
+    }
+
+    /* Center cut guide between the two landscape sheets */
+    .cut-line-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      border-left: 0.9pt dashed #475569;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .cut-badge {
+      position: absolute;
+      top: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffffff;
+      color: #334155;
+      border: 0.6pt solid #94a3b8;
+      font-size: 6.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 2px;
+      z-index: 6;
+    }
+
+    /* Each individual ZipGrade half-sheet */
+    .quad-sheet {
       position: relative;
-    }
-
-    /* Column Markers (A..E vertical ticks) */
-    .col-tick-header {
-      display: flex;
-      align-items: flex-end;
-      margin-left: 44px;
-      margin-bottom: 6px;
-      height: 26px;
-    }
-    .col-tick-slot {
-      width: 34px;
+      border: 0.6pt solid #cbd5e1;
+      padding: 2.8mm 3.2mm;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .col-tick-bar {
-      width: 6px;
-      height: 14px;
-      background: #000000;
-      margin-top: 2px;
+      justify-content: space-between;
+      overflow: hidden;
+      background: #ffffff;
+      box-sizing: border-box;
     }
 
-    /* Question Row + Row Marker (horizontal tick) + Bigger Bubbles */
-    .omr-row {
+    .q-header {
+      text-align: center;
+      border-bottom: 1.1pt solid #000;
+      padding-bottom: 1.2px;
+      margin-bottom: 1.8px;
+    }
+    .q-school {
+      font-size: 8.4px;
+      font-weight: 800;
+      text-transform: uppercase;
+      line-height: 1.1;
+    }
+    .q-subject {
+      font-size: 7.4px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin-top: 0.5px;
+    }
+    .q-test-type {
+      font-size: 6.8px;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+
+    .q-student-grid {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr;
+      gap: 3mm;
+      margin-bottom: 1.5px;
+    }
+    .q-write-box {
+      border: 0.8pt solid #000;
+      border-radius: 2px;
+      padding: 1.2px 3mm;
+      min-height: 6mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .q-write-label {
+      font-size: 5.8px;
+      font-weight: 800;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .q-write-line {
+      border-bottom: 0.7pt solid #000;
+      height: 2.8mm;
+      width: 100%;
+    }
+
+    .q-note {
+      font-size: 5.7px;
+      line-height: 1.12;
+      border: 0.5pt solid #94a3b8;
+      background: #f8fafc;
+      padding: 1px 3mm;
+      margin-bottom: 1.8px;
+      border-radius: 2px;
+    }
+
+    /* Scannable OMR region with 4 corner squares, QR, row ticks & column ticks */
+    .q-grid-frame {
+      position: relative;
+      border: 0.7pt dashed #94a3b8;
+      border-radius: 2px;
+      padding: 8.2mm 5.8mm 6.2mm;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      box-sizing: border-box;
+    }
+
+    .q-grid-frame .corner-mark {
+      position: absolute;
+      width: 4.8mm;
+      height: 4.8mm;
+      background: #000000 !important;
+      border: 0.8px solid #000000 !important;
+      box-shadow: 0 0 0 1.4mm #ffffff;
+      z-index: 3;
+    }
+    .q-grid-frame .cm-tl { top: 1.5mm; left: 1.5mm; }
+    .q-grid-frame .cm-tr { top: 1.5mm; right: 1.5mm; }
+    .q-grid-frame .cm-bl { bottom: 1.5mm; left: 1.5mm; }
+    .q-grid-frame .cm-br { bottom: 1.5mm; right: 1.5mm; }
+
+    .q-grid-frame .qr-mark {
+      position: absolute;
+      top: 1.1mm;
+      right: 7.2mm;
+      width: 6.4mm;
+      height: 6.4mm;
+      padding: 0.25mm;
+      background: #ffffff !important;
+      border: 0.6pt solid #000000 !important;
       display: flex;
       align-items: center;
-      height: 30px;
-      margin-bottom: 3px;
+      justify-content: center;
+      z-index: 3;
     }
-    .row-tick-bar {
-      width: 14px;
-      height: 6px;
+    .q-grid-frame .qr-mark svg,
+    .q-grid-frame .qr-mark table,
+    .q-grid-frame .qr-mark img {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    .q-cols {
+      display: grid;
+      gap: 2.8mm;
+      flex: 1;
+      align-content: space-between;
+    }
+    .q-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1mm;
+    }
+    .q-col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2px;
+      padding-bottom: 0.8px;
+      border-bottom: 0.7pt solid #000;
+    }
+    .q-col-head-spacer {
+      width: 12px;
+      flex-shrink: 0;
+    }
+    .q-choice-tick {
+      width: 4.7mm;
+      text-align: center;
+      font-size: 6.2px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    /* Vertical column marker tick above A..E */
+    .q-choice-tick::before {
+      content: "";
+      display: block;
+      width: 1.5px;
+      height: 2.2px;
       background: #000000;
-      margin-right: 6px;
-      flex-shrink: 0;
+      margin: 0 auto 1px;
     }
-    .omr-qnum {
-      width: 24px;
-      font-size: 12px;
-      font-weight: 700;
+
+    .q-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2px;
+      height: 4.8mm;
+    }
+    /* Horizontal row marker tick + item number */
+    .q-num {
+      width: 12px;
+      flex-shrink: 0;
       text-align: right;
-      margin-right: 6px;
-      flex-shrink: 0;
+      font-size: 6.8px;
+      font-weight: 800;
+      padding-left: 2px;
+      border-left: 1.6px solid #000000;
+      line-height: 1;
     }
-    .omr-bubble {
-      width: 24px;
-      height: 24px;
+
+    /* Larger scannable bubble ("blob") */
+    .q-bubble {
+      width: 4.7mm;
+      height: 4.7mm;
+      border: 1.1pt solid #000000;
       border-radius: 50%;
-      border: 2px solid #0f172a;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      font-size: 6.3px;
       font-weight: 700;
-      margin: 0 5px;
       box-sizing: border-box;
       flex-shrink: 0;
+    }
+
+    /* Extra bubble room on Long (13 in) landscape paper */
+    .nup-sheet.paper-long .q-bubble,
+    .nup-sheet.paper-long .q-choice-tick {
+      width: 5.1mm;
+    }
+    .nup-sheet.paper-long .q-bubble {
+      height: 5.1mm;
+      font-size: 6.7px;
+    }
+    .nup-sheet.paper-long .q-item-row {
+      height: 5.2mm;
     }
 
     @page {
       size: landscape;
-      margin: 8mm;
+      margin: 4mm;
     }
 
     @media print {
-      .topbar, .card.no-print { display: none !important; }
+      .topbar, .no-print { display: none !important; }
       .wrap { max-width: none; padding: 0; margin: 0; }
       .card { box-shadow: none; border: none; padding: 0; margin: 0; }
-      .sheet-preview-box { background: none; padding: 0; margin: 0; overflow: visible; }
-      .omr-sheet.landscape-sheet {
-        border: none;
-        width: 100%;
-        min-height: auto;
-        padding: 24px 28px;
-      }
-      .reg-corner, .col-tick-bar, .row-tick-bar, .omr-bubble {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
+      .sheet-preview-wrap { background: #ffffff; padding: 0; margin: 0; overflow: visible; }
+      .nup-sheet { border: none; }
     }
   </style>
 </head>
@@ -166,7 +302,7 @@
   <div class="topbar-row">
     <div>
       <div class="topbar-title">DRANHS ZipGrade Suite</div>
-      <div class="topbar-sub">Landscape Answer Key Builder • Bigger Bubbles + Row &amp; Column Markers</div>
+      <div class="topbar-sub">2-Up Landscape Builder • Short, Long &amp; A4 • Bigger Bubbles + Row/Col Markers</div>
     </div>
     <span class="net-pill" id="netStatusPill">Online</span>
   </div>
@@ -178,32 +314,47 @@
 
 <div class="wrap">
   <div class="card no-print">
-    <h3>Create Answer Key &amp; Landscape Printable Sheet</h3>
+    <h3>Create Answer Key &amp; 2-Up Landscape Printable Sheet</h3>
     <div class="row">
       <div class="col">
+        <label for="builderSchool">School Name</label>
+        <input type="text" id="builderSchool" value="DANIEL R. AGUINALDO NATIONAL HIGH SCHOOL" oninput="renderTwoUpLandscapeSheet()">
+      </div>
+      <div class="col">
         <label for="builderSubject">Subject</label>
-        <input type="text" id="builderSubject" placeholder="e.g., General Mathematics" oninput="renderSheetPreview()">
+        <input type="text" id="builderSubject" placeholder="e.g., Science" oninput="renderTwoUpLandscapeSheet()">
       </div>
       <div class="col">
         <label for="builderTestType">Test / Quiz Title</label>
-        <input type="text" id="builderTestType" placeholder="e.g., Quarter 1 Exam" oninput="renderSheetPreview()">
+        <input type="text" id="builderTestType" placeholder="e.g., Term 1 - Summative Test 1" oninput="renderTwoUpLandscapeSheet()">
       </div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
       <div class="col">
         <label for="builderNumItems">Number of Items</label>
-        <input type="number" id="builderNumItems" min="1" max="90" value="40" onchange="rebuildAnswerKeyGrid(); renderSheetPreview();">
+        <input type="number" id="builderNumItems" min="1" max="90" value="60" onchange="rebuildAnswerKeyGrid(); renderTwoUpLandscapeSheet();">
       </div>
       <div class="col">
-        <label for="builderColumns">Landscape Columns</label>
-        <select id="builderColumns" onchange="renderSheetPreview()">
-          <option value="2" selected>2 Columns (Extra Large Bubbles)</option>
-          <option value="3">3 Columns (Compact Landscape)</option>
+        <label for="paperSizeSelect">Landscape Paper Size</label>
+        <select id="paperSizeSelect" onchange="renderTwoUpLandscapeSheet()">
+          <option value="short" selected>Short (Letter 11" × 8.5")</option>
+          <option value="long">Long (Folio/Legal 13" × 8.5")</option>
+          <option value="a4">A4 (297mm × 210mm)</option>
+        </select>
+      </div>
+      <div class="col">
+        <label for="colsPerSheetSelect">Columns per Half-Sheet</label>
+        <select id="colsPerSheetSelect" onchange="renderTwoUpLandscapeSheet()">
+          <option value="2">2 Columns (Fewer items, bigger bubbles)</option>
+          <option value="3" selected>3 Columns (Best for 40–60 items)</option>
         </select>
       </div>
     </div>
 
     <div class="row" style="margin-top:12px;">
       <button type="button" class="success" id="saveKeyBtn" onclick="saveAnswerKey()">Save Answer Key</button>
-      <button type="button" class="secondary" onclick="window.print()">Print Landscape Sheet</button>
+      <button type="button" class="secondary" onclick="window.print()">Print 2-Up Landscape Sheet</button>
     </div>
     <div id="builderAlert" class="alert hidden"></div>
 
@@ -213,30 +364,11 @@
 
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;" class="no-print">
-      <h3 style="margin:0;">Landscape Sheet Preview (Bigger Bubbles + Row &amp; Column Markers)</h3>
-      <span class="hint" style="margin:0;">4 corner squares + Q1..QN row ticks + A..E column ticks</span>
+      <h3 style="margin:0;">2-Up Landscape Preview (2 ZipGrades on 1 Paper)</h3>
+      <span class="hint" style="margin:0;">Print at 100% scale ("Actual Size") in Landscape orientation</span>
     </div>
-    <div class="sheet-preview-box">
-      <div class="omr-sheet landscape-sheet" id="omrSheetPreview">
-        <div class="reg-corner reg-tl"></div>
-        <div class="reg-corner reg-tr"></div>
-        <div class="reg-corner reg-bl"></div>
-        <div class="reg-corner reg-br"></div>
-
-        <div class="sheet-header">
-          <div class="sheet-meta-lines">
-            <div><strong>Subject:</strong> <span id="prevSubject">—</span> &nbsp;|&nbsp; <strong>Test:</strong> <span id="prevTest">—</span></div>
-            <div><strong>Name:</strong> ________________________________________ &nbsp; <strong>Section:</strong> ________________</div>
-            <div><strong>Items:</strong> <span id="prevItems">40</span> &nbsp;|&nbsp; <strong>Format:</strong> Landscape &nbsp;|&nbsp; <strong>Key ID:</strong> <span id="prevKeyId">PENDING</span></div>
-          </div>
-          <div class="sheet-qr-box">
-            <div id="sheetQrContainer"></div>
-            <div>Key QR</div>
-          </div>
-        </div>
-
-        <div class="sheet-columns cols-2" id="sheetColumnsContainer"></div>
-      </div>
+    <div class="sheet-preview-wrap">
+      <div class="nup-sheet layout-2up-land paper-short" id="twoUpLandscapeSheet"></div>
     </div>
   </div>
 </div>
@@ -247,7 +379,7 @@
   let currentPreviewKeyId = "KEY_" + Date.now().toString(36).toUpperCase();
 
   function rebuildAnswerKeyGrid() {
-    const count = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 40));
+    const count = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 60));
     const grid = document.getElementById("builderKeyGrid");
     grid.innerHTML = "";
 
@@ -278,63 +410,112 @@
     if (lbl) lbl.innerText = builderAnswers[q] || "—";
   }
 
-  function renderColumnBlock(startQ, endQ) {
-    if (startQ > endQ) return "";
+  function buildSingleZipGradeHalfHtml(meta, colCount, copyIndex) {
+    const numItems = Math.max(1, Math.min(90, Number(meta.numItems) || 60));
+    const perCol = Math.ceil(numItems / colCount);
 
-    const colTicksHtml = CHOICES.map(ch => `
-      <div class="col-tick-slot">
-        <span>${ch}</span>
-        <div class="col-tick-bar"></div>
-      </div>`).join("");
+    let colsHtml = "";
+    for (let c = 0; c < colCount; c++) {
+      const startQ = c * perCol + 1;
+      const endQ = Math.min(numItems, (c + 1) * perCol);
+      if (startQ > endQ) continue;
 
-    let rowsHtml = "";
-    for (let q = startQ; q <= endQ; q++) {
-      const bubblesHtml = CHOICES.map(ch => `<span class="omr-bubble">${ch}</span>`).join("");
-      rowsHtml += `
-        <div class="omr-row" data-q="${q}">
-          <div class="row-tick-bar" title="Row ${q} Marker"></div>
-          <span class="omr-qnum">${q}.</span>
-          ${bubblesHtml}
+      const headTicks = CHOICES.map(ch => `<span class="q-choice-tick">${ch}</span>`).join("");
+      let rowsHtml = "";
+      for (let q = startQ; q <= endQ; q++) {
+        const bubbles = CHOICES.map(ch => `<span class="q-bubble">${ch}</span>`).join("");
+        rowsHtml += `
+          <div class="q-item-row" data-q="${q}">
+            <span class="q-num">${q}.</span>
+            ${bubbles}
+          </div>`;
+      }
+
+      colsHtml += `
+        <div class="q-col">
+          <div class="q-col-head">
+            <span class="q-col-head-spacer"></span>
+            ${headTicks}
+          </div>
+          ${rowsHtml}
         </div>`;
     }
 
     return `
-      <div class="col-block">
-        <div class="col-tick-header">${colTicksHtml}</div>
-        ${rowsHtml}
-      </div>`;
+      <section class="quad-sheet" data-copy="${copyIndex}">
+        <div>
+          <div class="q-header">
+            <div class="q-school">${escapeHtml(meta.school || "DANIEL R. AGUINALDO NATIONAL HIGH SCHOOL")}</div>
+            <div class="q-subject">${escapeHtml(meta.subject || "Subject")}</div>
+            <div class="q-test-type">${escapeHtml(meta.testType || "Assessment")} (${numItems} Items)</div>
+          </div>
+          <div class="q-student-grid">
+            <div class="q-write-box">
+              <span class="q-write-label">Student Name</span>
+              <span class="q-write-line"></span>
+            </div>
+            <div class="q-write-box">
+              <span class="q-write-label">Section</span>
+              <span class="q-write-line"></span>
+            </div>
+          </div>
+          <div class="q-note">
+            <strong>SHADING GUIDE:</strong> Shade the circle completely using dark pencil or pen. Shading 2+ circles on the same item marks it as a mistake (0 pts).
+          </div>
+        </div>
+
+        <div class="q-grid-frame">
+          <span class="corner-mark cm-tl"></span>
+          <span class="corner-mark cm-tr"></span>
+          <span class="corner-mark cm-bl"></span>
+          <span class="corner-mark cm-br"></span>
+          <div class="qr-mark" id="qr_2up_${copyIndex}"></div>
+
+          <div class="q-cols" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
+            ${colsHtml}
+          </div>
+        </div>
+      </section>`;
   }
 
-  function renderSheetPreview() {
-    const subj = document.getElementById("builderSubject").value.trim() || "Subject";
-    const test = document.getElementById("builderTestType").value.trim() || "Assessment";
-    const numItems = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 40));
-    const numCols = Math.max(2, Math.min(3, parseInt(document.getElementById("builderColumns").value, 10) || 2));
+  function renderTwoUpLandscapeSheet() {
+    const paperSize = (document.getElementById("paperSizeSelect")?.value || "short").toLowerCase();
+    const validPaper = ["short", "long", "a4"].includes(paperSize) ? paperSize : "short";
+    const colCount = Math.max(2, Math.min(3, parseInt(document.getElementById("colsPerSheetSelect")?.value, 10) || 3));
 
-    document.getElementById("prevSubject").innerText = subj;
-    document.getElementById("prevTest").innerText = test;
-    document.getElementById("prevItems").innerText = numItems;
-    document.getElementById("prevKeyId").innerText = currentPreviewKeyId;
+    const meta = {
+      keyId: currentPreviewKeyId,
+      school: document.getElementById("builderSchool")?.value.trim() || "DANIEL R. AGUINALDO NATIONAL HIGH SCHOOL",
+      subject: document.getElementById("builderSubject")?.value.trim() || "Subject",
+      testType: document.getElementById("builderTestType")?.value.trim() || "Assessment",
+      numItems: Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems")?.value, 10) || 60))
+    };
 
-    const colsContainer = document.getElementById("sheetColumnsContainer");
-    colsContainer.className = `sheet-columns cols-${numCols}`;
+    const sheetEl = document.getElementById("twoUpLandscapeSheet");
+    if (!sheetEl) return;
 
-    const perCol = Math.ceil(numItems / numCols);
-    let colsHtml = "";
-    for (let c = 0; c < numCols; c++) {
-      const startQ = c * perCol + 1;
-      const endQ = Math.min(numItems, (c + 1) * perCol);
-      colsHtml += renderColumnBlock(startQ, endQ);
-    }
-    colsContainer.innerHTML = colsHtml;
+    sheetEl.className = `nup-sheet layout-2up-land paper-${validPaper}`;
+    sheetEl.innerHTML = `
+      <div class="cut-line-v"></div>
+      <span class="cut-badge">CUT HERE (2-UP LANDSCAPE • ${validPaper.toUpperCase()})</span>
+      ${buildSingleZipGradeHalfHtml(meta, colCount, 1)}
+      ${buildSingleZipGradeHalfHtml(meta, colCount, 2)}
+    `;
 
-    const qrBox = document.getElementById("sheetQrContainer");
-    qrBox.innerHTML = "";
     if (typeof QRCode === "function") {
-      new QRCode(qrBox, {
-        text: JSON.stringify({ kid: currentPreviewKeyId, subj, test, items: numItems, layout: "landscape" }),
-        width: 76,
-        height: 76
+      const qrPayload = JSON.stringify({
+        kid: meta.keyId,
+        subj: meta.subject,
+        test: meta.testType,
+        items: meta.numItems,
+        layout: `2up-land-${validPaper}`
+      });
+      [1, 2].forEach(idx => {
+        const box = document.getElementById(`qr_2up_${idx}`);
+        if (box) {
+          box.innerHTML = "";
+          new QRCode(box, { text: qrPayload, width: 64, height: 64 });
+        }
       });
     }
   }
@@ -342,7 +523,7 @@
   async function saveAnswerKey() {
     const subject = document.getElementById("builderSubject").value.trim();
     const testType = document.getElementById("builderTestType").value.trim();
-    const numItems = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 40));
+    const numItems = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 60));
 
     if (!subject || !testType) {
       return alert("Enter both Subject and Test / Quiz Title.");
@@ -367,7 +548,7 @@
     else appData.keys.push(keyObj);
 
     saveLocalStore();
-    renderSheetPreview();
+    renderTwoUpLandscapeSheet();
     showAlert("builderAlert", `Saved answer key "${subject} — ${testType}" (${numItems} items) locally.`, true);
   }
 
@@ -375,7 +556,7 @@
     updateNetworkIndicator();
     loadLocalStore();
     rebuildAnswerKeyGrid();
-    renderSheetPreview();
+    renderTwoUpLandscapeSheet();
   });
 </script>
 </body>
