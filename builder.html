@@ -23,8 +23,8 @@
       color: #000000;
       border: 1px solid #94a3b8;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      grid-template-rows: 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
       gap: 4mm;
       box-sizing: border-box;
       font-family: Arial, Helvetica, sans-serif;
@@ -69,13 +69,16 @@
       padding: 1px 6px;
       border-radius: 2px;
       z-index: 6;
+      white-space: nowrap;
     }
 
     /* Each individual ZipGrade half-sheet */
     .quad-sheet {
       position: relative;
+      min-width: 0;
+      min-height: 0;
       border: 0.6pt solid #cbd5e1;
-      padding: 2.6mm 2.8mm;
+      padding: 2.4mm 2.5mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -88,73 +91,78 @@
     .q-header {
       text-align: center;
       border-bottom: 1.2pt solid #000;
-      padding-bottom: 2mm;
-      margin-bottom: 2.2mm;
+      padding-bottom: 1.6mm;
+      margin-bottom: 1.8mm;
     }
     .q-school {
-      font-size: 10.2px;
+      font-size: 9.8px;
       font-weight: 800;
       text-transform: uppercase;
       line-height: 1.15;
     }
     .q-subject {
-      font-size: 9px;
+      font-size: 8.8px;
       font-weight: 700;
       line-height: 1.15;
-      margin-top: 0.5mm;
+      margin-top: 0.4mm;
     }
     .q-test-type {
-      font-size: 8.2px;
+      font-size: 8px;
       font-weight: 600;
       line-height: 1.15;
-      margin-top: 0.4mm;
+      margin-top: 0.3mm;
     }
 
     /* Bigger Student Name & Section section */
     .q-student-grid {
       display: grid;
-      grid-template-columns: 1.85fr 1fr;
-      gap: 3mm;
-      margin-bottom: 2mm;
+      grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+      gap: 2.5mm;
+      margin-bottom: 1.8mm;
     }
     .q-write-box {
+      min-width: 0;
       border: 1pt solid #000;
       border-radius: 2.5px;
-      padding: 1.8mm 3mm;
-      min-height: 9.5mm;
+      padding: 1.6mm 2.6mm;
+      min-height: 9mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      box-sizing: border-box;
     }
     .q-write-label {
-      font-size: 7.2px;
+      font-size: 7px;
       font-weight: 800;
       text-transform: uppercase;
       line-height: 1.1;
     }
     .q-write-line {
       border-bottom: 0.9pt solid #000;
-      height: 4.2mm;
+      height: 3.8mm;
       width: 100%;
     }
 
     /* Bigger shading guide note */
     .q-note {
-      font-size: 7px;
-      line-height: 1.2;
+      font-size: 6.8px;
+      line-height: 1.18;
       border: 0.7pt solid #64748b;
       background: #f8fafc;
-      padding: 1.8mm 3mm;
-      margin-bottom: 2.2mm;
+      padding: 1.5mm 2.6mm;
+      margin-bottom: 1.8mm;
       border-radius: 2px;
+      box-sizing: border-box;
     }
 
     /* Scannable OMR region with 4 corner squares, QR, left row bars (col 1 only) & top column bars */
     .q-grid-frame {
       position: relative;
+      min-width: 0;
+      min-height: 0;
       border: 0.7pt dashed #94a3b8;
       border-radius: 2px;
-      padding: 9.5mm 4.6mm 6.2mm 4.6mm;
+      padding: 9mm 3.8mm 5.8mm 3.8mm;
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -164,24 +172,24 @@
 
     .q-grid-frame .corner-mark {
       position: absolute;
-      width: 4.6mm;
-      height: 4.6mm;
+      width: 4.4mm;
+      height: 4.4mm;
       background: #000000 !important;
       border: 0.8px solid #000000 !important;
-      box-shadow: 0 0 0 1.3mm #ffffff;
+      box-shadow: 0 0 0 1.2mm #ffffff;
       z-index: 3;
     }
-    .q-grid-frame .cm-tl { top: 1.4mm; left: 1.4mm; }
-    .q-grid-frame .cm-tr { top: 1.4mm; right: 1.4mm; }
-    .q-grid-frame .cm-bl { bottom: 1.4mm; left: 1.4mm; }
-    .q-grid-frame .cm-br { bottom: 1.4mm; right: 1.4mm; }
+    .q-grid-frame .cm-tl { top: 1.3mm; left: 1.3mm; }
+    .q-grid-frame .cm-tr { top: 1.3mm; right: 1.3mm; }
+    .q-grid-frame .cm-bl { bottom: 1.3mm; left: 1.3mm; }
+    .q-grid-frame .cm-br { bottom: 1.3mm; right: 1.3mm; }
 
     .q-grid-frame .qr-mark {
       position: absolute;
       top: 1mm;
-      right: 6.8mm;
-      width: 6.4mm;
-      height: 6.4mm;
+      right: 6.4mm;
+      width: 6.2mm;
+      height: 6.2mm;
       padding: 0.2mm;
       background: #ffffff !important;
       border: 0.6pt solid #000000 !important;
@@ -200,15 +208,16 @@
 
     .q-cols {
       display: grid;
-      gap: 3mm;
+      gap: 2.2mm;
       flex: 1;
-      align-content: space-between;
+      min-width: 0;
+      align-items: stretch;
     }
     .q-col {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 1.2mm;
+      gap: 0.8mm;
       min-width: 0;
     }
 
@@ -217,15 +226,16 @@
       display: flex;
       align-items: flex-end;
       justify-content: flex-end;
-      gap: 1.6px;
-      margin-bottom: 1.2mm;
+      gap: 1.2px;
+      margin-bottom: 1mm;
+      min-width: 0;
     }
     .q-col-head-spacer {
       flex: 1;
-      min-width: 5.5mm;
+      min-width: 4.5mm;
     }
     .q-col-marker-cell {
-      width: 5.8mm;
+      width: 5.2mm;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -233,14 +243,14 @@
       flex-shrink: 0;
     }
     .q-col-letter {
-      font-size: 7.2px;
+      font-size: 6.8px;
       font-weight: 800;
       line-height: 1;
-      margin-bottom: 0.9mm;
+      margin-bottom: 0.8mm;
     }
     .q-col-tick {
-      width: 2.5mm;
-      height: 4.8mm;
+      width: 2.3mm;
+      height: 4.4mm;
       background: #000000 !important;
       display: block;
     }
@@ -250,68 +260,88 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 1.6px;
-      height: 6.2mm;
+      gap: 1.2px;
+      height: 5.6mm;
+      min-width: 0;
     }
 
     /* Left label area (only column 1 gets the horizontal black row bar on its left) */
     .q-row-label-wrap {
       flex: 1;
-      min-width: 5.5mm;
+      min-width: 4.5mm;
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 1.2mm;
-      margin-right: 0.8mm;
+      gap: 1mm;
+      margin-right: 0.6mm;
     }
     .q-row-tick {
-      width: 4.8mm;
-      height: 2.5mm;
+      width: 4.4mm;
+      height: 2.3mm;
       background: #000000 !important;
       flex-shrink: 0;
       display: inline-block;
     }
     .q-num {
-      font-size: 7.6px;
+      font-size: 7.2px;
       font-weight: 800;
       line-height: 1;
       text-align: right;
     }
 
-    /* Bigger scannable bubble ("blob") to fill the ZipGrade area */
+    /* Bigger scannable bubble ("blob") */
     .q-bubble {
-      width: 5.8mm;
-      height: 5.8mm;
-      border: 1.25pt solid #000000;
+      width: 5.2mm;
+      height: 5.2mm;
+      border: 1.2pt solid #000000;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 7.2px;
+      font-size: 6.8px;
       font-weight: 700;
       box-sizing: border-box;
       flex-shrink: 0;
     }
 
-    /* Extra bubble & marker room on Long (13 in) landscape paper */
+    /* A4 landscape fit */
+    .nup-sheet.paper-a4 .q-cols {
+      gap: 2.4mm;
+    }
+    .nup-sheet.paper-a4 .q-bubble,
+    .nup-sheet.paper-a4 .q-col-marker-cell {
+      width: 5.4mm;
+    }
+    .nup-sheet.paper-a4 .q-bubble {
+      height: 5.4mm;
+      font-size: 7px;
+    }
+    .nup-sheet.paper-a4 .q-item-row {
+      height: 5.6mm;
+    }
+
+    /* Long (13 in) landscape fit */
+    .nup-sheet.paper-long .q-cols {
+      gap: 3mm;
+    }
     .nup-sheet.paper-long .q-bubble,
     .nup-sheet.paper-long .q-col-marker-cell {
-      width: 6.3mm;
+      width: 5.9mm;
     }
     .nup-sheet.paper-long .q-bubble {
-      height: 6.3mm;
-      font-size: 7.6px;
+      height: 5.9mm;
+      font-size: 7.4px;
     }
     .nup-sheet.paper-long .q-item-row {
-      height: 6.6mm;
+      height: 6.1mm;
     }
     .nup-sheet.paper-long .q-row-tick {
-      width: 5.2mm;
-      height: 2.6mm;
+      width: 5mm;
+      height: 2.5mm;
     }
     .nup-sheet.paper-long .q-col-tick {
-      width: 2.6mm;
-      height: 5.2mm;
+      width: 2.5mm;
+      height: 5mm;
     }
 
     /* Saved answer keys list */
