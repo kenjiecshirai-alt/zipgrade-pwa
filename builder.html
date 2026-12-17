@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DRANHS ZipGrade Suite — 2-Up Landscape Builder</title>
+  <title>DRANHS ZipGrade Suite — 2-Up Landscape Builder (Defined Row &amp; Column Markers)</title>
   <link rel="stylesheet" href="./css/styles.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -18,14 +18,14 @@
     .nup-sheet {
       position: relative;
       margin: 0 auto;
-      padding: 4mm;
+      padding: 3.5mm;
       background: #ffffff;
       color: #000000;
       border: 1px solid #94a3b8;
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-template-rows: 1fr;
-      gap: 4mm;
+      gap: 3.5mm;
       box-sizing: border-box;
       font-family: Arial, Helvetica, sans-serif;
       -webkit-print-color-adjust: exact;
@@ -58,13 +58,13 @@
     }
     .cut-badge {
       position: absolute;
-      top: 4px;
+      top: 3px;
       left: 50%;
       transform: translateX(-50%);
       background: #ffffff;
       color: #334155;
       border: 0.6pt solid #94a3b8;
-      font-size: 6.5px;
+      font-size: 6px;
       font-weight: 700;
       padding: 1px 6px;
       border-radius: 2px;
@@ -75,7 +75,7 @@
     .quad-sheet {
       position: relative;
       border: 0.6pt solid #cbd5e1;
-      padding: 2.8mm 3.2mm;
+      padding: 2.2mm 2.8mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -86,71 +86,70 @@
 
     .q-header {
       text-align: center;
-      border-bottom: 1.1pt solid #000;
-      padding-bottom: 1.2px;
-      margin-bottom: 1.8px;
+      border-bottom: 1pt solid #000;
+      padding-bottom: 1px;
+      margin-bottom: 1.4px;
     }
     .q-school {
-      font-size: 8.4px;
+      font-size: 8px;
       font-weight: 800;
       text-transform: uppercase;
-      line-height: 1.1;
+      line-height: 1.08;
     }
     .q-subject {
-      font-size: 7.4px;
+      font-size: 7px;
       font-weight: 700;
-      line-height: 1.1;
-      margin-top: 0.5px;
+      line-height: 1.08;
     }
     .q-test-type {
-      font-size: 6.8px;
+      font-size: 6.5px;
       font-weight: 600;
-      line-height: 1.1;
+      line-height: 1.08;
     }
 
     .q-student-grid {
       display: grid;
       grid-template-columns: 1.8fr 1fr;
-      gap: 3mm;
-      margin-bottom: 1.5px;
+      gap: 2.5mm;
+      margin-bottom: 1.2px;
     }
     .q-write-box {
       border: 0.8pt solid #000;
       border-radius: 2px;
-      padding: 1.2px 3mm;
-      min-height: 6mm;
+      padding: 1px 2.5mm;
+      min-height: 5.5mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
     .q-write-label {
-      font-size: 5.8px;
+      font-size: 5.5px;
       font-weight: 800;
       text-transform: uppercase;
       line-height: 1;
     }
     .q-write-line {
       border-bottom: 0.7pt solid #000;
-      height: 2.8mm;
+      height: 2.5mm;
       width: 100%;
     }
 
     .q-note {
-      font-size: 5.7px;
-      line-height: 1.12;
+      font-size: 5.5px;
+      line-height: 1.1;
       border: 0.5pt solid #94a3b8;
       background: #f8fafc;
-      padding: 1px 3mm;
-      margin-bottom: 1.8px;
+      padding: 1px 2.5mm;
+      margin-bottom: 1.4px;
       border-radius: 2px;
     }
 
-    /* Scannable OMR region with 4 corner squares, QR, row ticks & column ticks */
+    /* Scannable OMR region with 4 corner squares, QR, row markers & column markers */
     .q-grid-frame {
       position: relative;
       border: 0.7pt dashed #94a3b8;
       border-radius: 2px;
-      padding: 8.2mm 5.8mm 6.2mm;
+      padding: 8.4mm 5.2mm 5.8mm;
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -160,25 +159,25 @@
 
     .q-grid-frame .corner-mark {
       position: absolute;
-      width: 4.8mm;
-      height: 4.8mm;
+      width: 4.5mm;
+      height: 4.5mm;
       background: #000000 !important;
       border: 0.8px solid #000000 !important;
-      box-shadow: 0 0 0 1.4mm #ffffff;
+      box-shadow: 0 0 0 1.3mm #ffffff;
       z-index: 3;
     }
-    .q-grid-frame .cm-tl { top: 1.5mm; left: 1.5mm; }
-    .q-grid-frame .cm-tr { top: 1.5mm; right: 1.5mm; }
-    .q-grid-frame .cm-bl { bottom: 1.5mm; left: 1.5mm; }
-    .q-grid-frame .cm-br { bottom: 1.5mm; right: 1.5mm; }
+    .q-grid-frame .cm-tl { top: 1.4mm; left: 1.4mm; }
+    .q-grid-frame .cm-tr { top: 1.4mm; right: 1.4mm; }
+    .q-grid-frame .cm-bl { bottom: 1.4mm; left: 1.4mm; }
+    .q-grid-frame .cm-br { bottom: 1.4mm; right: 1.4mm; }
 
     .q-grid-frame .qr-mark {
       position: absolute;
-      top: 1.1mm;
-      right: 7.2mm;
-      width: 6.4mm;
-      height: 6.4mm;
-      padding: 0.25mm;
+      top: 1mm;
+      right: 6.8mm;
+      width: 6.2mm;
+      height: 6.2mm;
+      padding: 0.2mm;
       background: #ffffff !important;
       border: 0.6pt solid #000000 !important;
       display: flex;
@@ -196,7 +195,7 @@
 
     .q-cols {
       display: grid;
-      gap: 2.8mm;
+      gap: 2.4mm;
       flex: 1;
       align-content: space-between;
     }
@@ -204,87 +203,122 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 1mm;
-    }
-    .q-col-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 2px;
-      padding-bottom: 0.8px;
-      border-bottom: 0.7pt solid #000;
-    }
-    .q-col-head-spacer {
-      width: 12px;
-      flex-shrink: 0;
-    }
-    .q-choice-tick {
-      width: 4.7mm;
-      text-align: center;
-      font-size: 6.2px;
-      font-weight: 800;
-      line-height: 1;
-    }
-    /* Vertical column marker tick above A..E */
-    .q-choice-tick::before {
-      content: "";
-      display: block;
-      width: 1.5px;
-      height: 2.2px;
-      background: #000000;
-      margin: 0 auto 1px;
+      gap: 0.8mm;
     }
 
+    /* Defined Column Marker Header (letter + bold vertical tick bar above each column A..E) */
+    .q-col-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.8px;
+      padding-bottom: 1mm;
+      margin-bottom: 0.6mm;
+      border-bottom: 0.8pt solid #000000;
+    }
+    .q-col-head-spacer {
+      width: 15.5mm;
+      flex-shrink: 0;
+      font-size: 5.5px;
+      font-weight: 800;
+      color: #000000;
+      letter-spacing: 0.2px;
+    }
+    .q-col-marker-cell {
+      width: 4.8mm;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+    .q-col-letter {
+      font-size: 6px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 0.7mm;
+    }
+    .q-col-tick {
+      width: 2.2mm;
+      height: 4.2mm;
+      background: #000000 !important;
+      display: block;
+    }
+
+    /* Defined Row Marker per Item (bold horizontal tick bar + item number + A..E bubbles) */
     .q-item-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 2px;
-      height: 4.8mm;
+      gap: 1.8px;
+      height: 4.9mm;
+      border-bottom: 0.35pt dotted #cbd5e1;
     }
-    /* Horizontal row marker tick + item number */
-    .q-num {
-      width: 12px;
+    .q-item-row:last-child {
+      border-bottom: none;
+    }
+    .q-row-marker-wrap {
+      width: 15.5mm;
       flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 1.2mm;
+    }
+    .q-row-tick {
+      width: 4.5mm;
+      height: 2.2mm;
+      background: #000000 !important;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .q-num {
+      flex: 1;
       text-align: right;
-      font-size: 6.8px;
+      font-size: 6.6px;
       font-weight: 800;
-      padding-left: 2px;
-      border-left: 1.6px solid #000000;
       line-height: 1;
+      padding-right: 0.5mm;
     }
 
     /* Larger scannable bubble ("blob") */
     .q-bubble {
-      width: 4.7mm;
-      height: 4.7mm;
+      width: 4.8mm;
+      height: 4.8mm;
       border: 1.1pt solid #000000;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 6.3px;
+      font-size: 6.2px;
       font-weight: 700;
       box-sizing: border-box;
       flex-shrink: 0;
     }
 
-    /* Extra bubble room on Long (13 in) landscape paper */
+    /* Extra bubble & marker room on Long (13 in) landscape paper */
     .nup-sheet.paper-long .q-bubble,
-    .nup-sheet.paper-long .q-choice-tick {
-      width: 5.1mm;
+    .nup-sheet.paper-long .q-col-marker-cell {
+      width: 5.2mm;
     }
     .nup-sheet.paper-long .q-bubble {
-      height: 5.1mm;
-      font-size: 6.7px;
+      height: 5.2mm;
+      font-size: 6.6px;
     }
     .nup-sheet.paper-long .q-item-row {
       height: 5.2mm;
     }
+    .nup-sheet.paper-long .q-row-tick {
+      width: 5mm;
+      height: 2.4mm;
+    }
+    .nup-sheet.paper-long .q-col-tick {
+      width: 2.4mm;
+      height: 4.6mm;
+    }
 
     @page {
       size: landscape;
-      margin: 4mm;
+      margin: 3.5mm;
     }
 
     @media print {
@@ -302,7 +336,7 @@
   <div class="topbar-row">
     <div>
       <div class="topbar-title">DRANHS ZipGrade Suite</div>
-      <div class="topbar-sub">2-Up Landscape Builder • Short, Long &amp; A4 • Bigger Bubbles + Row/Col Markers</div>
+      <div class="topbar-sub">2-Up Landscape Builder • Short, Long &amp; A4 • Defined Row &amp; Column Markers</div>
     </div>
     <span class="net-pill" id="netStatusPill">Online</span>
   </div>
@@ -346,7 +380,7 @@
       <div class="col">
         <label for="colsPerSheetSelect">Columns per Half-Sheet</label>
         <select id="colsPerSheetSelect" onchange="renderTwoUpLandscapeSheet()">
-          <option value="2">2 Columns (Fewer items, bigger bubbles)</option>
+          <option value="2">2 Columns (Bigger bubbles)</option>
           <option value="3" selected>3 Columns (Best for 40–60 items)</option>
         </select>
       </div>
@@ -364,7 +398,7 @@
 
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;" class="no-print">
-      <h3 style="margin:0;">2-Up Landscape Preview (2 ZipGrades on 1 Paper)</h3>
+      <h3 style="margin:0;">2-Up Landscape Preview (Defined Row &amp; Column Markers per Item)</h3>
       <span class="hint" style="margin:0;">Print at 100% scale ("Actual Size") in Landscape orientation</span>
     </div>
     <div class="sheet-preview-wrap">
@@ -420,13 +454,23 @@
       const endQ = Math.min(numItems, (c + 1) * perCol);
       if (startQ > endQ) continue;
 
-      const headTicks = CHOICES.map(ch => `<span class="q-choice-tick">${ch}</span>`).join("");
+      /* Defined column marker tick above each choice A..E */
+      const colMarkersHtml = CHOICES.map(ch => `
+        <span class="q-col-marker-cell" title="Column ${ch} Marker">
+          <span class="q-col-letter">${ch}</span>
+          <span class="q-col-tick"></span>
+        </span>`).join("");
+
+      /* Defined row marker tick + item number + bubbles for every row */
       let rowsHtml = "";
       for (let q = startQ; q <= endQ; q++) {
         const bubbles = CHOICES.map(ch => `<span class="q-bubble">${ch}</span>`).join("");
         rowsHtml += `
           <div class="q-item-row" data-q="${q}">
-            <span class="q-num">${q}.</span>
+            <span class="q-row-marker-wrap">
+              <span class="q-row-tick" title="Row ${q} Marker"></span>
+              <span class="q-num">${q}.</span>
+            </span>
             ${bubbles}
           </div>`;
       }
@@ -434,8 +478,8 @@
       colsHtml += `
         <div class="q-col">
           <div class="q-col-head">
-            <span class="q-col-head-spacer"></span>
-            ${headTicks}
+            <span class="q-col-head-spacer">ROW / ITEM</span>
+            ${colMarkersHtml}
           </div>
           ${rowsHtml}
         </div>`;
