@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DRANHS ZipGrade Suite — 2-Up Landscape Builder (Defined Row &amp; Column Markers)</title>
+  <title>DRANHS ZipGrade Suite — 2-Up Landscape Builder</title>
   <link rel="stylesheet" href="./css/styles.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -144,12 +144,12 @@
       border-radius: 2px;
     }
 
-    /* Scannable OMR region with 4 corner squares, QR, row markers & column markers */
+    /* Scannable OMR region with 4 corner squares, QR, left row bars & top column bars */
     .q-grid-frame {
       position: relative;
       border: 0.7pt dashed #94a3b8;
       border-radius: 2px;
-      padding: 8.4mm 5.2mm 5.8mm;
+      padding: 8.6mm 5.2mm 5.8mm;
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -195,7 +195,7 @@
 
     .q-cols {
       display: grid;
-      gap: 2.4mm;
+      gap: 2.6mm;
       flex: 1;
       align-content: space-between;
     }
@@ -203,29 +203,23 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 0.8mm;
+      gap: 0.9mm;
     }
 
-    /* Defined Column Marker Header (letter + bold vertical tick bar above each column A..E) */
+    /* TOP-ONLY COLUMN MARKERS (vertical black bar above each column A..E) */
     .q-col-head {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 1.8px;
-      padding-bottom: 1mm;
-      margin-bottom: 0.6mm;
-      border-bottom: 0.8pt solid #000000;
+      gap: 2px;
+      margin-bottom: 1mm;
     }
     .q-col-head-spacer {
       width: 15.5mm;
       flex-shrink: 0;
-      font-size: 5.5px;
-      font-weight: 800;
-      color: #000000;
-      letter-spacing: 0.2px;
     }
     .q-col-marker-cell {
-      width: 4.8mm;
+      width: 4.9mm;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -233,40 +227,36 @@
       flex-shrink: 0;
     }
     .q-col-letter {
-      font-size: 6px;
+      font-size: 6.2px;
       font-weight: 800;
       line-height: 1;
-      margin-bottom: 0.7mm;
+      margin-bottom: 0.8mm;
     }
     .q-col-tick {
-      width: 2.2mm;
-      height: 4.2mm;
+      width: 2.4mm;
+      height: 4.8mm;
       background: #000000 !important;
       display: block;
     }
 
-    /* Defined Row Marker per Item (bold horizontal tick bar + item number + A..E bubbles) */
+    /* LEFT-ONLY ROW MARKERS (horizontal black bar on the left of each row) */
     .q-item-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1.8px;
-      height: 4.9mm;
-      border-bottom: 0.35pt dotted #cbd5e1;
-    }
-    .q-item-row:last-child {
-      border-bottom: none;
+      gap: 2px;
+      height: 5mm;
     }
     .q-row-marker-wrap {
       width: 15.5mm;
       flex-shrink: 0;
       display: flex;
       align-items: center;
-      gap: 1.2mm;
+      gap: 1.5mm;
     }
     .q-row-tick {
-      width: 4.5mm;
-      height: 2.2mm;
+      width: 4.8mm;
+      height: 2.4mm;
       background: #000000 !important;
       flex-shrink: 0;
       display: inline-block;
@@ -274,22 +264,22 @@
     .q-num {
       flex: 1;
       text-align: right;
-      font-size: 6.6px;
+      font-size: 6.8px;
       font-weight: 800;
       line-height: 1;
       padding-right: 0.5mm;
     }
 
-    /* Larger scannable bubble ("blob") */
+    /* Bigger scannable bubble ("blob") */
     .q-bubble {
-      width: 4.8mm;
-      height: 4.8mm;
-      border: 1.1pt solid #000000;
+      width: 4.9mm;
+      height: 4.9mm;
+      border: 1.15pt solid #000000;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 6.2px;
+      font-size: 6.4px;
       font-weight: 700;
       box-sizing: border-box;
       flex-shrink: 0;
@@ -298,22 +288,22 @@
     /* Extra bubble & marker room on Long (13 in) landscape paper */
     .nup-sheet.paper-long .q-bubble,
     .nup-sheet.paper-long .q-col-marker-cell {
-      width: 5.2mm;
+      width: 5.3mm;
     }
     .nup-sheet.paper-long .q-bubble {
-      height: 5.2mm;
-      font-size: 6.6px;
+      height: 5.3mm;
+      font-size: 6.8px;
     }
     .nup-sheet.paper-long .q-item-row {
-      height: 5.2mm;
+      height: 5.3mm;
     }
     .nup-sheet.paper-long .q-row-tick {
-      width: 5mm;
-      height: 2.4mm;
+      width: 5.2mm;
+      height: 2.5mm;
     }
     .nup-sheet.paper-long .q-col-tick {
-      width: 2.4mm;
-      height: 4.6mm;
+      width: 2.5mm;
+      height: 5.2mm;
     }
 
     @page {
@@ -336,7 +326,7 @@
   <div class="topbar-row">
     <div>
       <div class="topbar-title">DRANHS ZipGrade Suite</div>
-      <div class="topbar-sub">2-Up Landscape Builder • Short, Long &amp; A4 • Defined Row &amp; Column Markers</div>
+      <div class="topbar-sub">2-Up Landscape Builder • Short, Long &amp; A4 • Left Row Bars &amp; Top Column Bars</div>
     </div>
     <span class="net-pill" id="netStatusPill">Online</span>
   </div>
@@ -398,7 +388,7 @@
 
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;" class="no-print">
-      <h3 style="margin:0;">2-Up Landscape Preview (Defined Row &amp; Column Markers per Item)</h3>
+      <h3 style="margin:0;">2-Up Landscape Preview (Left Row Bars + Top Column Bars)</h3>
       <span class="hint" style="margin:0;">Print at 100% scale ("Actual Size") in Landscape orientation</span>
     </div>
     <div class="sheet-preview-wrap">
@@ -454,21 +444,21 @@
       const endQ = Math.min(numItems, (c + 1) * perCol);
       if (startQ > endQ) continue;
 
-      /* Defined column marker tick above each choice A..E */
+      /* Top-only column marker bar above each choice A..E */
       const colMarkersHtml = CHOICES.map(ch => `
-        <span class="q-col-marker-cell" title="Column ${ch} Marker">
+        <span class="q-col-marker-cell" title="Column ${ch} Top Marker">
           <span class="q-col-letter">${ch}</span>
           <span class="q-col-tick"></span>
         </span>`).join("");
 
-      /* Defined row marker tick + item number + bubbles for every row */
+      /* Left-only row marker bar on the left of each item row */
       let rowsHtml = "";
       for (let q = startQ; q <= endQ; q++) {
         const bubbles = CHOICES.map(ch => `<span class="q-bubble">${ch}</span>`).join("");
         rowsHtml += `
           <div class="q-item-row" data-q="${q}">
             <span class="q-row-marker-wrap">
-              <span class="q-row-tick" title="Row ${q} Marker"></span>
+              <span class="q-row-tick" title="Row ${q} Left Marker"></span>
               <span class="q-num">${q}.</span>
             </span>
             ${bubbles}
@@ -478,7 +468,7 @@
       colsHtml += `
         <div class="q-col">
           <div class="q-col-head">
-            <span class="q-col-head-spacer">ROW / ITEM</span>
+            <span class="q-col-head-spacer"></span>
             ${colMarkersHtml}
           </div>
           ${rowsHtml}
