@@ -75,7 +75,7 @@
     .quad-sheet {
       position: relative;
       border: 0.6pt solid #cbd5e1;
-      padding: 2.2mm 2.6mm;
+      padding: 2.6mm 2.8mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -84,63 +84,68 @@
       box-sizing: border-box;
     }
 
+    /* Bigger top header section */
     .q-header {
       text-align: center;
-      border-bottom: 1pt solid #000;
-      padding-bottom: 1px;
-      margin-bottom: 1.4px;
+      border-bottom: 1.2pt solid #000;
+      padding-bottom: 2mm;
+      margin-bottom: 2.2mm;
     }
     .q-school {
-      font-size: 8px;
+      font-size: 10.2px;
       font-weight: 800;
       text-transform: uppercase;
-      line-height: 1.08;
+      line-height: 1.15;
     }
     .q-subject {
-      font-size: 7px;
+      font-size: 9px;
       font-weight: 700;
-      line-height: 1.08;
+      line-height: 1.15;
+      margin-top: 0.5mm;
     }
     .q-test-type {
-      font-size: 6.5px;
+      font-size: 8.2px;
       font-weight: 600;
-      line-height: 1.08;
+      line-height: 1.15;
+      margin-top: 0.4mm;
     }
 
+    /* Bigger Student Name & Section section */
     .q-student-grid {
       display: grid;
-      grid-template-columns: 1.8fr 1fr;
-      gap: 2.5mm;
-      margin-bottom: 1.2px;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 3mm;
+      margin-bottom: 2mm;
     }
     .q-write-box {
-      border: 0.8pt solid #000;
-      border-radius: 2px;
-      padding: 1px 2.5mm;
-      min-height: 5.5mm;
+      border: 1pt solid #000;
+      border-radius: 2.5px;
+      padding: 1.8mm 3mm;
+      min-height: 9.5mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
     .q-write-label {
-      font-size: 5.5px;
+      font-size: 7.2px;
       font-weight: 800;
       text-transform: uppercase;
-      line-height: 1;
+      line-height: 1.1;
     }
     .q-write-line {
-      border-bottom: 0.7pt solid #000;
-      height: 2.5mm;
+      border-bottom: 0.9pt solid #000;
+      height: 4.2mm;
       width: 100%;
     }
 
+    /* Bigger shading guide note */
     .q-note {
-      font-size: 5.5px;
-      line-height: 1.1;
-      border: 0.5pt solid #94a3b8;
+      font-size: 7px;
+      line-height: 1.2;
+      border: 0.7pt solid #64748b;
       background: #f8fafc;
-      padding: 1px 2.5mm;
-      margin-bottom: 1.4px;
+      padding: 1.8mm 3mm;
+      margin-bottom: 2.2mm;
       border-radius: 2px;
     }
 
@@ -149,7 +154,7 @@
       position: relative;
       border: 0.7pt dashed #94a3b8;
       border-radius: 2px;
-      padding: 8.6mm 5mm 5.8mm 5mm;
+      padding: 9.5mm 4.6mm 6.2mm 4.6mm;
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -159,8 +164,8 @@
 
     .q-grid-frame .corner-mark {
       position: absolute;
-      width: 4.5mm;
-      height: 4.5mm;
+      width: 4.6mm;
+      height: 4.6mm;
       background: #000000 !important;
       border: 0.8px solid #000000 !important;
       box-shadow: 0 0 0 1.3mm #ffffff;
@@ -175,8 +180,8 @@
       position: absolute;
       top: 1mm;
       right: 6.8mm;
-      width: 6.2mm;
-      height: 6.2mm;
+      width: 6.4mm;
+      height: 6.4mm;
       padding: 0.2mm;
       background: #ffffff !important;
       border: 0.6pt solid #000000 !important;
@@ -195,7 +200,7 @@
 
     .q-cols {
       display: grid;
-      gap: 3.2mm;
+      gap: 3mm;
       flex: 1;
       align-content: space-between;
     }
@@ -203,7 +208,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 0.9mm;
+      gap: 1.2mm;
       min-width: 0;
     }
 
@@ -212,15 +217,15 @@
       display: flex;
       align-items: flex-end;
       justify-content: flex-end;
-      gap: 1.8px;
-      margin-bottom: 1mm;
+      gap: 1.6px;
+      margin-bottom: 1.2mm;
     }
     .q-col-head-spacer {
       flex: 1;
-      min-width: 6mm;
+      min-width: 5.5mm;
     }
     .q-col-marker-cell {
-      width: 4.8mm;
+      width: 5.8mm;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -228,14 +233,14 @@
       flex-shrink: 0;
     }
     .q-col-letter {
-      font-size: 6.2px;
+      font-size: 7.2px;
       font-weight: 800;
       line-height: 1;
-      margin-bottom: 0.8mm;
+      margin-bottom: 0.9mm;
     }
     .q-col-tick {
-      width: 2.2mm;
-      height: 4.4mm;
+      width: 2.5mm;
+      height: 4.8mm;
       background: #000000 !important;
       display: block;
     }
@@ -245,14 +250,14 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 1.8px;
-      height: 5mm;
+      gap: 1.6px;
+      height: 6.2mm;
     }
 
     /* Left label area (only column 1 gets the horizontal black row bar on its left) */
     .q-row-label-wrap {
       flex: 1;
-      min-width: 6mm;
+      min-width: 5.5mm;
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -260,29 +265,29 @@
       margin-right: 0.8mm;
     }
     .q-row-tick {
-      width: 4.4mm;
-      height: 2.2mm;
+      width: 4.8mm;
+      height: 2.5mm;
       background: #000000 !important;
       flex-shrink: 0;
       display: inline-block;
     }
     .q-num {
-      font-size: 6.8px;
+      font-size: 7.6px;
       font-weight: 800;
       line-height: 1;
       text-align: right;
     }
 
-    /* Bigger scannable bubble ("blob") */
+    /* Bigger scannable bubble ("blob") to fill the ZipGrade area */
     .q-bubble {
-      width: 4.8mm;
-      height: 4.8mm;
-      border: 1.15pt solid #000000;
+      width: 5.8mm;
+      height: 5.8mm;
+      border: 1.25pt solid #000000;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 6.3px;
+      font-size: 7.2px;
       font-weight: 700;
       box-sizing: border-box;
       flex-shrink: 0;
@@ -291,22 +296,66 @@
     /* Extra bubble & marker room on Long (13 in) landscape paper */
     .nup-sheet.paper-long .q-bubble,
     .nup-sheet.paper-long .q-col-marker-cell {
-      width: 5.2mm;
+      width: 6.3mm;
     }
     .nup-sheet.paper-long .q-bubble {
-      height: 5.2mm;
-      font-size: 6.7px;
+      height: 6.3mm;
+      font-size: 7.6px;
     }
     .nup-sheet.paper-long .q-item-row {
-      height: 5.3mm;
+      height: 6.6mm;
     }
     .nup-sheet.paper-long .q-row-tick {
-      width: 4.8mm;
-      height: 2.4mm;
+      width: 5.2mm;
+      height: 2.6mm;
     }
     .nup-sheet.paper-long .q-col-tick {
-      width: 2.4mm;
-      height: 4.8mm;
+      width: 2.6mm;
+      height: 5.2mm;
+    }
+
+    /* Saved answer keys list */
+    .saved-keys-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .saved-key-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .saved-key-meta {
+      flex: 1 1 320px;
+    }
+    .saved-key-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: #0f172a;
+    }
+    .saved-key-sub {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 2px;
+    }
+    .saved-key-preview {
+      font-size: 12px;
+      color: #1e293b;
+      margin-top: 6px;
+      word-break: break-word;
+    }
+    .saved-key-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
     @page {
@@ -329,7 +378,7 @@
   <div class="topbar-row">
     <div>
       <div class="topbar-title">DRANHS ZipGrade Suite</div>
-      <div class="topbar-sub">2-Up Landscape Builder • Short, Long &amp; A4 • First-Column Row Markers &amp; Top Column Markers</div>
+      <div class="topbar-sub">2-Up Landscape Builder • Short, Long &amp; A4 • Answer Key Library for Paper Checking</div>
     </div>
     <span class="net-pill" id="netStatusPill">Online</span>
   </div>
@@ -340,8 +389,9 @@
 </div>
 
 <div class="wrap">
+  <!-- SYSTEM 1: ANSWER KEY & 2-UP LANDSCAPE SHEET MAKER -->
   <div class="card no-print">
-    <h3>Create Answer Key &amp; 2-Up Landscape Printable Sheet</h3>
+    <h3>1. Create Answer Key &amp; 2-Up Landscape Printable Sheet</h3>
     <div class="row">
       <div class="col">
         <label for="builderSchool">School Name</label>
@@ -381,29 +431,69 @@
 
     <div class="row" style="margin-top:12px;">
       <button type="button" class="success" id="saveKeyBtn" onclick="saveAnswerKey()">Save Answer Key</button>
+      <button type="button" class="secondary" onclick="startNewAnswerKey()">New / Clear Key</button>
       <button type="button" class="secondary" onclick="window.print()">Print 2-Up Landscape Sheet</button>
     </div>
     <div id="builderAlert" class="alert hidden"></div>
 
-    <h4 style="margin-top:16px;">Answer Key Selection</h4>
+    <h4 style="margin-top:16px;">Answer Key Selection (Click A–E Bubbles or Type 1–5)</h4>
     <div id="builderKeyGrid" class="bubble-list"></div>
   </div>
 
+  <!-- SYSTEM 2: 2-UP LANDSCAPE PRINTABLE SHEET PREVIEW -->
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;" class="no-print">
-      <h3 style="margin:0;">2-Up Landscape Preview (2 ZipGrades on 1 Paper)</h3>
+      <h3 style="margin:0;">2. 2-Up Landscape Preview (2 ZipGrades on 1 Paper)</h3>
       <span class="hint" style="margin:0;">Print at 100% scale ("Actual Size") in Landscape orientation</span>
     </div>
     <div class="sheet-preview-wrap">
       <div class="nup-sheet layout-2up-land paper-short" id="twoUpLandscapeSheet"></div>
     </div>
   </div>
+
+  <!-- SYSTEM 3: SAVED ANSWER KEYS LIST FOR CHECKING PAPERS -->
+  <div class="card no-print">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <h3 style="margin:0;">3. Saved Answer Keys (Select Subject &amp; Test Type to Check Papers)</h3>
+      <span class="hint" style="margin:0;">Total saved keys: <strong id="savedKeysCount">0</strong></span>
+    </div>
+
+    <div class="saved-keys-toolbar" style="margin-top:10px;">
+      <div class="col" style="min-width:180px;">
+        <label for="filterSubjectSelect">Filter by Subject</label>
+        <select id="filterSubjectSelect" onchange="renderSavedKeysList()">
+          <option value="">All Subjects</option>
+        </select>
+      </div>
+      <div class="col" style="min-width:220px;">
+        <label for="filterKeySearch">Search Test Type or Key ID</label>
+        <input type="text" id="filterKeySearch" placeholder="e.g., Summative Test 1 or KEY_..." oninput="renderSavedKeysList()">
+      </div>
+    </div>
+
+    <div id="savedKeysListBox">No answer keys created yet.</div>
+  </div>
 </div>
 
 <script src="./js/storage.js"></script>
 <script>
+  const SELECTED_CHECK_KEY_STORAGE = "dranhs_selected_check_key";
   let builderAnswers = {};
   let currentPreviewKeyId = "KEY_" + Date.now().toString(36).toUpperCase();
+
+  function syncKeyRowUi(q) {
+    const selected = builderAnswers[q] || "";
+    CHOICES.forEach(ch => {
+      const el = document.getElementById(`key_b_q${q}_${ch}`);
+      if (el) el.classList.toggle("shaded", selected === ch);
+    });
+    const numInp = document.getElementById(`key_n_q${q}`);
+    if (numInp && document.activeElement !== numInp) {
+      numInp.value = selected ? (LETTER_TO_NUM[selected] || "") : "";
+    }
+    const lbl = document.getElementById(`keyAnsLabel_${q}`);
+    if (lbl) lbl.innerText = selected || "—";
+  }
 
   function rebuildAnswerKeyGrid() {
     const count = Math.max(1, Math.min(90, parseInt(document.getElementById("builderNumItems").value, 10) || 60));
@@ -412,29 +502,51 @@
 
     for (let q = 1; q <= count; q++) {
       const selected = builderAnswers[q] || "";
+      const numVal = selected ? (LETTER_TO_NUM[selected] || "") : "";
       const bubbles = CHOICES.map(ch => {
         const activeClass = selected === ch ? "shaded" : "";
-        return `<span class="bubble ${activeClass}" onclick="pickKeyAnswer(${q}, '${ch}')">${ch}</span>`;
+        return `<span class="bubble ${activeClass}" id="key_b_q${q}_${ch}" onclick="pickKeyAnswer(${q}, '${ch}')">${ch}</span>`;
       }).join("");
       grid.innerHTML += `
         <div class="item-row">
           <div class="item-left">
             <span class="q-label">${q}.</span>
             ${bubbles}
+            <span class="hint" id="keyAnsLabel_${q}">${selected || "—"}</span>
           </div>
-          <span class="hint" id="keyAnsLabel_${q}">${selected || "—"}</span>
+          <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="key_n_q${q}" value="${numVal}" placeholder="1-5" oninput="onKeyNumInput(${q}, this)">
         </div>`;
     }
   }
 
   function pickKeyAnswer(q, letter) {
     builderAnswers[q] = builderAnswers[q] === letter ? "" : letter;
-    CHOICES.forEach(ch => {
-      const el = document.querySelector(`#builderKeyGrid .item-row:nth-child(${q}) .bubble:nth-child(${CHOICES.indexOf(ch) + 2})`);
-      if (el) el.classList.toggle("shaded", builderAnswers[q] === ch);
-    });
-    const lbl = document.getElementById(`keyAnsLabel_${q}`);
-    if (lbl) lbl.innerText = builderAnswers[q] || "—";
+    syncKeyRowUi(q);
+  }
+
+  function onKeyNumInput(q, inp) {
+    const raw = inp.value.trim();
+    if (!raw) {
+      delete builderAnswers[q];
+      syncKeyRowUi(q);
+      return;
+    }
+    const mapped = NUM_TO_LETTER[raw];
+    if (mapped) {
+      builderAnswers[q] = mapped;
+      syncKeyRowUi(q);
+    } else {
+      inp.value = builderAnswers[q] ? (LETTER_TO_NUM[builderAnswers[q]] || "") : "";
+    }
+  }
+
+  function startNewAnswerKey() {
+    builderAnswers = {};
+    currentPreviewKeyId = "KEY_" + Date.now().toString(36).toUpperCase();
+    document.getElementById("builderSubject").value = "";
+    document.getElementById("builderTestType").value = "";
+    rebuildAnswerKeyGrid();
+    renderTwoUpLandscapeSheet();
   }
 
   function buildSingleZipGradeHalfHtml(meta, colCount, copyIndex) {
@@ -449,14 +561,12 @@
 
       const isFirstCol = c === 0;
 
-      /* Top-only column marker bar above each choice A..E */
       const colMarkersHtml = CHOICES.map(ch => `
         <span class="q-col-marker-cell" title="Column ${ch} Top Marker">
           <span class="q-col-letter">${ch}</span>
           <span class="q-col-tick"></span>
         </span>`).join("");
 
-      /* Left-only row marker bar ONLY on the first column (c === 0) */
       let rowsHtml = "";
       for (let q = startQ; q <= endQ; q++) {
         const bubbles = CHOICES.map(ch => `<span class="q-bubble">${ch}</span>`).join("");
@@ -562,6 +672,127 @@
     }
   }
 
+  function refreshSubjectFilterOptions() {
+    const filterSel = document.getElementById("filterSubjectSelect");
+    if (!filterSel) return;
+    const prev = filterSel.value;
+    const subjects = Array.from(new Set([
+      ...(appData.subjects || []),
+      ...(appData.keys || []).map(k => k.subject).filter(Boolean)
+    ]));
+
+    filterSel.innerHTML = `<option value="">All Subjects</option>`;
+    subjects.forEach(s => {
+      filterSel.innerHTML += `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`;
+    });
+    if (prev && Array.from(filterSel.options).some(o => o.value === prev)) {
+      filterSel.value = prev;
+    }
+  }
+
+  function formatAnswerKeyPreview(keyObj) {
+    const arr = normalizeAnswersArray(keyObj.answers, keyObj.numItems);
+    return arr.map((ans, idx) => {
+      const numCode = ans && LETTER_TO_NUM[ans] ? `${ans}(${LETTER_TO_NUM[ans]})` : "—";
+      return `${idx + 1}:${numCode}`;
+    }).join("  ");
+  }
+
+  function useKeyForChecking(keyId) {
+    const found = (appData.keys || []).find(k => k.keyId === keyId);
+    if (!found) return;
+
+    try {
+      localStorage.setItem(SELECTED_CHECK_KEY_STORAGE, JSON.stringify({
+        keyId: found.keyId,
+        subject: found.subject,
+        testType: found.testType
+      }));
+    } catch (e) {}
+
+    window.location.href = "./index.html";
+  }
+
+  function loadKeyIntoBuilder(keyId) {
+    const found = (appData.keys || []).find(k => k.keyId === keyId);
+    if (!found) return;
+
+    currentPreviewKeyId = found.keyId;
+    document.getElementById("builderSubject").value = found.subject || "";
+    document.getElementById("builderTestType").value = found.testType || "";
+    document.getElementById("builderNumItems").value = Number(found.numItems) || 60;
+
+    builderAnswers = {};
+    const arr = normalizeAnswersArray(found.answers, Number(found.numItems) || 60);
+    arr.forEach((ans, idx) => {
+      if (ans && CHOICES.includes(ans)) builderAnswers[idx + 1] = ans;
+    });
+
+    rebuildAnswerKeyGrid();
+    renderTwoUpLandscapeSheet();
+    showAlert("builderAlert", `Loaded "${found.subject} — ${found.testType}" (${found.numItems} items) into editor.`, true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function deleteSavedKey(keyId) {
+    const found = (appData.keys || []).find(k => k.keyId === keyId);
+    if (!found) return;
+    if (!confirm(`Delete answer key "${found.subject} — ${found.testType}"?`)) return;
+
+    appData.keys = (appData.keys || []).filter(k => k.keyId !== keyId);
+    saveLocalStore();
+    refreshSubjectFilterOptions();
+    renderSavedKeysList();
+    showAlert("builderAlert", `Deleted "${found.subject} — ${found.testType}".`, true);
+  }
+
+  function renderSavedKeysList() {
+    const box = document.getElementById("savedKeysListBox");
+    const countEl = document.getElementById("savedKeysCount");
+    const subjFilter = document.getElementById("filterSubjectSelect")?.value || "";
+    const query = (document.getElementById("filterKeySearch")?.value || "").trim().toLowerCase();
+
+    const keys = appData.keys || [];
+    if (countEl) countEl.innerText = keys.length;
+
+    const filtered = keys.filter(k => {
+      if (subjFilter && k.subject !== subjFilter) return false;
+      if (query) {
+        const hay = `${k.subject || ""} ${k.testType || ""} ${k.keyId || ""}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      box.innerHTML = keys.length
+        ? "No saved answer keys match your current filter."
+        : "No answer keys created yet. Use Section 1 above to create and save one.";
+      return;
+    }
+
+    box.innerHTML = filtered.map(k => {
+      const answeredCount = normalizeAnswersArray(k.answers, k.numItems).filter(Boolean).length;
+      return `
+        <div class="saved-key-card">
+          <div class="saved-key-meta">
+            <div class="saved-key-title">${escapeHtml(k.subject)} — ${escapeHtml(k.testType)}</div>
+            <div class="saved-key-sub">
+              Key ID: <strong>${escapeHtml(k.keyId)}</strong> •
+              Items: <strong>${Number(k.numItems) || 0}</strong> •
+              Keyed Answers: <strong>${answeredCount} / ${Number(k.numItems) || 0}</strong>
+            </div>
+            <div class="saved-key-preview">${escapeHtml(formatAnswerKeyPreview(k))}</div>
+          </div>
+          <div class="saved-key-actions">
+            <button type="button" class="success" onclick="useKeyForChecking('${escapeHtml(k.keyId)}')">Use to Check Papers</button>
+            <button type="button" class="secondary" onclick="loadKeyIntoBuilder('${escapeHtml(k.keyId)}')">Edit / Preview</button>
+            <button type="button" class="secondary" onclick="deleteSavedKey('${escapeHtml(k.keyId)}')">Delete</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
   async function saveAnswerKey() {
     const subject = document.getElementById("builderSubject").value.trim();
     const testType = document.getElementById("builderTestType").value.trim();
@@ -590,6 +821,8 @@
     else appData.keys.push(keyObj);
 
     saveLocalStore();
+    refreshSubjectFilterOptions();
+    renderSavedKeysList();
     renderTwoUpLandscapeSheet();
     showAlert("builderAlert", `Saved answer key "${subject} — ${testType}" (${numItems} items) locally.`, true);
   }
@@ -599,6 +832,8 @@
     loadLocalStore();
     rebuildAnswerKeyGrid();
     renderTwoUpLandscapeSheet();
+    refreshSubjectFilterOptions();
+    renderSavedKeysList();
   });
 </script>
 </body>
