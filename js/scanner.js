@@ -1,5 +1,6 @@
 const WARP_W = 760;
 const WARP_H = 980;
+const SELECTED_CHECK_KEY_STORAGE = "dranhs_selected_check_key";
 
 let studentAnswers = {};
 let mistakeItems = new Set();
@@ -39,10 +40,11 @@ document.addEventListener("dranhs-cv-ready", () => {
   }
 });
 
-/* ==================== QR KEY AUTO-MATCHING ==================== */
+/* ==================== QR & BUILDER KEY AUTO-MATCHING ==================== */
 function selectKeyByParsedQr(parsed) {
   const subjSel = document.getElementById("subjectSelect");
   const keySel = document.getElementById("keySelect");
+  if (!subjSel || !keySel) return false;
 
   let matchedKey = null;
   if (parsed.kid) {
@@ -61,16 +63,22 @@ function selectKeyByParsedQr(parsed) {
       if (hasTest) {
         keySel.value = matchedKey.testType;
         onKeyChange();
-        document.getElementById("scanStatus").innerText =
-          `QR matched key [${matchedKey.keyId}]: ${matchedKey.subject} — ${matchedKey.testType} (${matchedKey.numItems} items).`;
+        const statusEl = document.getElementById("scanStatus");
+        if (statusEl) {
+          statusEl.innerText =
+            `Active key [${matchedKey.keyId}]: ${matchedKey.subject} — ${matchedKey.testType} (${matchedKey.numItems} items).`;
+        }
         return true;
       }
     }
   }
 
   if (parsed.subj && parsed.test) {
-    document.getElementById("scanStatus").innerText =
-      `QR read "${parsed.subj} — ${parsed.test}" (${parsed.kid || "no ID"}), but no matching key was found yet.`;
+    const statusEl = document.getElementById("scanStatus");
+    if (statusEl) {
+      statusEl.innerText =
+        `Selected "${parsed.subj} — ${parsed.test}" (${parsed.kid || "no ID"}), but no matching key was found yet.`;
+    }
   }
   return false;
 }
@@ -89,6 +97,23 @@ function applyQrKeySelection(rawQrText) {
   selectKeyByParsedQr(parsed);
 }
 
+function consumeSelectedKeyFromBuilder() {
+  try {
+    const raw = localStorage.getItem(SELECTED_CHECK_KEY_STORAGE);
+    if (!raw) return false;
+    localStorage.removeItem(SELECTED_CHECK_KEY_STORAGE);
+    const parsed = JSON.parse(raw);
+    if (!parsed) return false;
+    return selectKeyByParsedQr({
+      kid: parsed.keyId || "",
+      subj: parsed.subject || "",
+      test: parsed.testType || ""
+    });
+  } catch (e) {
+    return false;
+  }
+}
+
 /* ==================== UI STATE & COUNTERS ==================== */
 function getActiveKey() {
   const subj = document.getElementById("subjectSelect").value;
@@ -99,8 +124,8 @@ function getActiveKey() {
 function updateBanner() {
   const keyObj = getActiveKey();
   const banner = document.getElementById("keyBanner");
-  if (!keyObj) {
-    banner.classList.add("hidden");
+  if (!keyObj || !banner) {
+    if (banner) banner.classList.add("hidden");
     return;
   }
   const sec = document.getElementById("sectionInput").value.trim() || "[Section]";
@@ -112,6 +137,7 @@ function updateBanner() {
 
 function renderSubjectDropdown() {
   const sel = document.getElementById("subjectSelect");
+  if (!sel) return;
   sel.innerHTML = "";
   if (!appData.subjects.length) {
     sel.innerHTML = `<option value="">-- Create Key & Sheet in Tab 2 --</option>`;
@@ -127,6 +153,7 @@ function renderSubjectDropdown() {
 function onSubjectChange() {
   const subj = document.getElementById("subjectSelect").value;
   const keySel = document.getElementById("keySelect");
+  if (!keySel) return;
   keySel.innerHTML = "";
   const matching = appData.keys.filter(k => k.subject === subj);
   if (!matching.length) {
@@ -162,6 +189,18 @@ function updateScanSummaryCounts() {
   if (revEl) revEl.innerText = reviewItems.size;
 }
 
+function focusAnswerNumInput(q) {
+  const keyObj = getActiveKey();
+  const total = keyObj ? Number(keyObj.numItems) || 0 : 0;
+  if (total <= 0) return;
+  const clampedQ = Math.max(1, Math.min(total, q));
+  const target = document.getElementById(`n_q${clampedQ}`);
+  if (target) {
+    target.focus();
+    target.select();
+  }
+}
+
 function onKeyChange() {
   updateBanner();
   const keyObj = getActiveKey();
@@ -169,9 +208,11 @@ function onKeyChange() {
   mistakeItems.clear();
   reviewItems.clear();
   const list = document.getElementById("bubbleList");
+  if (!list) return;
   list.innerHTML = "";
   const total = keyObj ? Number(keyObj.numItems) || 0 : 0;
-  document.getElementById("itemCountLabel").innerText = total;
+  const countLabel = document.getElementById("itemCountLabel");
+  if (countLabel) countLabel.innerText = total;
 
   for (let q = 1; q <= total; q++) {
     const bubbles = CHOICES.map(ch =>
@@ -185,7 +226,7 @@ function onKeyChange() {
           <span class="mistake-tag hidden" id="tag_q${q}">MISTAKE (2+ marks)</span>
           <span class="mistake-tag hidden" id="rev_q${q}" style="background:#fef3c7; color:#92400e;">MANUAL REVIEW</span>
         </div>
-        <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="n_q${q}" placeholder="1-5" oninput="onNumInput(${q}, this)">
+        <input type="text" inputmode="numeric" maxlength="1" class="num-input" id="n_q${q}" placeholder="1-5" oninput="onNumInput(${q}, this)" onkeydown="onNumKeyDown(${q}, event)">
       </div>`;
   }
 
@@ -223,10 +264,14 @@ function setRowState(q, shadedLetters, isMistake, needsReview = false) {
     if (tagEl) tagEl.classList.add("hidden");
     if (shadedLetters.length === 1) {
       studentAnswers[q] = shadedLetters[0];
-      if (inp) inp.value = LETTER_TO_NUM[shadedLetters[0]] || "";
+      if (inp && document.activeElement !== inp) {
+        inp.value = LETTER_TO_NUM[shadedLetters[0]] || "";
+      }
     } else {
       delete studentAnswers[q];
-      if (inp) inp.value = "";
+      if (inp && document.activeElement !== inp) {
+        inp.value = "";
+      }
     }
   }
 
@@ -253,6 +298,16 @@ function onNumInput(q, inp) {
   if (!val || val === "ERR") return clearRow(q);
   if (NUM_TO_LETTER[val]) setAnswer(q, NUM_TO_LETTER[val], false);
   else { inp.value = ""; clearRow(q); }
+}
+
+function onNumKeyDown(q, ev) {
+  if (ev.key === "Enter" || ev.key === "ArrowDown" || ev.key === "ArrowRight") {
+    ev.preventDefault();
+    focusAnswerNumInput(q + 1);
+  } else if (ev.key === "ArrowUp" || ev.key === "ArrowLeft") {
+    ev.preventDefault();
+    focusAnswerNumInput(q - 1);
+  }
 }
 
 function clearAllAnswers() {
@@ -764,175 +819,265 @@ function warpQuadToCanonicalCanvas(sourceCanvas, quad) {
   return outCanvas;
 }
 
-/* ==================== 2. ROW & COLUMN MARKER + BUBBLE DETECTION ==================== */
-function detectRowAndColumnMarkers(warpedCanvas, expectedItemCount) {
+/* ==================== 2. MARKER-FIRST ROW & COLUMN ANCHORING ==================== */
+function extractMarkersFromWarpedCanvas(warpedCanvas) {
   const w = warpedCanvas.width;
   const h = warpedCanvas.height;
-  const rowMarkers = [];
-  const colMarkers = [];
+  const rawRowMarkers = [];
+  const rawColMarkers = [];
 
-  if (!isOpenCvReady()) {
-    return { questionRows: [], rowMarkers, colMarkers, detectedCandidateCount: 0 };
-  }
+  if (isOpenCvReady()) {
+    const src = cv.imread(warpedCanvas);
+    const gray = new cv.Mat();
+    const blurred = new cv.Mat();
+    const bw = new cv.Mat();
+    const contours = new cv.MatVector();
+    const hierarchy = new cv.Mat();
 
-  const src = cv.imread(warpedCanvas);
-  const gray = new cv.Mat();
-  const blurred = new cv.Mat();
-  const bw = new cv.Mat();
-  const contours = new cv.MatVector();
-  const hierarchy = new cv.Mat();
+    try {
+      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+      cv.GaussianBlur(gray, blurred, new cv.Size(3, 3), 0);
+      cv.adaptiveThreshold(
+        blurred,
+        bw,
+        255,
+        cv.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv.THRESH_BINARY_INV,
+        21,
+        8
+      );
+      cv.findContours(bw, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
 
-  try {
-    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
-    cv.GaussianBlur(gray, blurred, new cv.Size(3, 3), 0);
-    cv.adaptiveThreshold(
-      blurred,
-      bw,
-      255,
-      cv.ADAPTIVE_THRESH_GAUSSIAN_C,
-      cv.THRESH_BINARY_INV,
-      21,
-      8
-    );
-    cv.findContours(bw, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+      for (let i = 0; i < contours.size(); i++) {
+        const cnt = contours.get(i);
+        const area = cv.contourArea(cnt, false);
+        const rect = cv.boundingRect(cnt);
+        if (area < 12 || area > 950) {
+          cnt.delete();
+          continue;
+        }
 
-    for (let i = 0; i < contours.size(); i++) {
-      const cnt = contours.get(i);
-      const area = cv.contourArea(cnt, false);
-      const rect = cv.boundingRect(cnt);
-      if (area < 12 || area > 900) {
+        const aspect = rect.width / Math.max(1, rect.height);
+        const mom = cv.moments(cnt, false);
+        const cx = mom.m00 !== 0 ? mom.m10 / mom.m00 : rect.x + rect.width / 2;
+        const cy = mom.m00 !== 0 ? mom.m01 / mom.m00 : rect.y + rect.height / 2;
+
+        // Horizontal row bar on left of row
+        if (
+          aspect >= 1.5 &&
+          rect.width >= 8 && rect.width <= 42 &&
+          rect.height >= 3 && rect.height <= 16 &&
+          cy > h * 0.12 && cy < h * 0.97 &&
+          cx < w * 0.65
+        ) {
+          rawRowMarkers.push({
+            x: cx,
+            y: cy,
+            width: rect.width,
+            height: rect.height,
+            area,
+            boundingBox: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+          });
+        }
+
+        // Vertical column bar above column A..E
+        if (
+          aspect <= 0.68 &&
+          rect.height >= 8 && rect.height <= 42 &&
+          rect.width >= 3 && rect.width <= 16 &&
+          cy > h * 0.08 && cy < h * 0.92
+        ) {
+          rawColMarkers.push({
+            x: cx,
+            y: cy,
+            width: rect.width,
+            height: rect.height,
+            area,
+            boundingBox: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+          });
+        }
+
         cnt.delete();
-        continue;
       }
-
-      const aspect = rect.width / Math.max(1, rect.height);
-      const mom = cv.moments(cnt, false);
-      const cx = mom.m00 !== 0 ? mom.m10 / mom.m00 : rect.x + rect.width / 2;
-      const cy = mom.m00 !== 0 ? mom.m01 / mom.m00 : rect.y + rect.height / 2;
-
-      /* Horizontal row ticks (wider than tall) */
-      if (
-        aspect >= 1.6 &&
-        rect.width >= 8 && rect.width <= 36 &&
-        rect.height >= 3 && rect.height <= 14 &&
-        cy > h * 0.12 && cy < h * 0.96
-      ) {
-        rowMarkers.push({ x: cx, y: cy, width: rect.width, height: rect.height, area });
-      }
-
-      /* Vertical column ticks (taller than wide) */
-      if (
-        aspect <= 0.65 &&
-        rect.height >= 8 && rect.height <= 36 &&
-        rect.width >= 3 && rect.width <= 14 &&
-        cy > h * 0.08 && cy < h * 0.92
-      ) {
-        colMarkers.push({ x: cx, y: cy, width: rect.width, height: rect.height, area });
-      }
-
-      cnt.delete();
-    }
-  } finally {
-    src.delete();
-    gray.delete();
-    blurred.delete();
-    bw.delete();
-    contours.delete();
-    hierarchy.delete();
-  }
-
-  rowMarkers.sort((a, b) => a.y - b.y);
-  const uniqueRows = [];
-  for (const rm of rowMarkers) {
-    if (!uniqueRows.some(u => Math.abs(u.y - rm.y) < 7 && Math.abs(u.x - rm.x) < 40)) {
-      uniqueRows.push(rm);
+    } finally {
+      src.delete();
+      gray.delete();
+      blurred.delete();
+      bw.delete();
+      contours.delete();
+      hierarchy.delete();
     }
   }
 
-  colMarkers.sort((a, b) => a.x - b.x);
-  const uniqueCols = [];
-  for (const cm of colMarkers) {
-    if (!uniqueCols.some(u => Math.abs(u.x - cm.x) < 7 && Math.abs(u.y - cm.y) < 45)) {
-      uniqueCols.push(cm);
+  rawRowMarkers.sort((a, b) => a.y - b.y);
+  const rowMarkers = [];
+  for (const rm of rawRowMarkers) {
+    if (!rowMarkers.some(u => Math.abs(u.y - rm.y) < 7 && Math.abs(u.x - rm.x) < 45)) {
+      rowMarkers.push(rm);
     }
   }
 
-  const questionRows = [];
-  const rowsToBuild = Math.min(expectedItemCount || uniqueRows.length, uniqueRows.length);
-
-  for (let idx = 0; idx < rowsToBuild; idx++) {
-    const rMark = uniqueRows[idx];
-    const qNum = idx + 1;
-
-    const colsNearRow = uniqueCols
-      .filter(c => c.x > rMark.x)
-      .sort((a, b) => Math.abs(a.y - rMark.y) - Math.abs(b.y - rMark.y))
-      .slice(0, 5)
-      .sort((a, b) => a.x - b.x);
-
-    const hasFiveCols = colsNearRow.length === 5;
-    const baseLeftX = hasFiveCols ? colsNearRow[0].x : rMark.x + 28;
-    const baseSpan = hasFiveCols ? Math.max(40, colsNearRow[4].x - colsNearRow[0].x) : w * 0.32;
-    const step = baseSpan / 4;
-    const r = Math.max(7, Math.min(14, step * 0.34));
-
-    const choices = CHOICES.map((letter, cIdx) => {
-      const cx = hasFiveCols ? colsNearRow[cIdx].x : baseLeftX + cIdx * step;
-      const cy = rMark.y;
-      return {
-        question: qNum,
-        letter,
-        choiceIndex: cIdx,
-        cx,
-        cy,
-        r,
-        interiorR: Math.max(3.2, r * 0.46),
-        ringInnerR: r * 0.88,
-        ringOuterR: r * 1.28,
-        rowMarker: rMark,
-        colMarker: hasFiveCols ? colsNearRow[cIdx] : null,
-        markerMatched: hasFiveCols
-      };
-    });
-
-    questionRows.push({
-      questionNumber: qNum,
-      yCenter: rMark.y,
-      rowMarker: rMark,
-      colMarkers: colsNearRow,
-      hasFiveCols,
-      boundingBox: {
-        x: Math.round(choices[0].cx - r),
-        y: Math.round(rMark.y - r),
-        width: Math.round((choices[4].cx + r) - (choices[0].cx - r)),
-        height: Math.round(r * 2)
-      },
-      detectedBubbleCount: hasFiveCols ? 5 : colsNearRow.length,
-      choices
-    });
+  rawColMarkers.sort((a, b) => a.x - b.x);
+  const colMarkers = [];
+  for (const cm of rawColMarkers) {
+    if (!colMarkers.some(u => Math.abs(u.x - cm.x) < 7 && Math.abs(u.y - cm.y) < 50)) {
+      colMarkers.push(cm);
+    }
   }
+
+  return { rowMarkers, colMarkers };
+}
+
+function groupColumnMarkersIntoSets(colMarkers, w) {
+  if (!colMarkers.length) return [];
+  const sorted = [...colMarkers].sort((a, b) => a.x - b.x);
+  const sets = [];
+  let curr = [sorted[0]];
+
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = curr[curr.length - 1];
+    // Separate column sets across multi-column sheets when gap jumps significantly
+    if (sorted[i].x - prev.x > w * 0.14 && curr.length >= 3) {
+      sets.push(curr);
+      curr = [sorted[i]];
+    } else {
+      curr.push(sorted[i]);
+    }
+  }
+  if (curr.length) sets.push(curr);
+  return sets;
+}
+
+function buildFiveColumnAnchorsForRow(rowMarker, colSets, allColMarkers, w) {
+  // Prefer the column marker set horizontally aligned to the right of this row marker
+  let bestSet = null;
+  let bestScore = -Infinity;
+
+  for (const grp of colSets) {
+    const minX = grp[0].x;
+    const maxX = grp[grp.length - 1].x;
+    const meanY = grp.reduce((s, m) => s + m.y, 0) / grp.length;
+    const rightOfRowBonus = minX > rowMarker.x - 6 ? 120 : -120;
+    const countBonus = grp.length === 5 ? 80 : grp.length * 14;
+    const verticalProximity = -Math.abs(meanY - rowMarker.y) * 0.15;
+    const score = rightOfRowBonus + countBonus + verticalProximity;
+    if (score > bestScore) {
+      bestScore = score;
+      bestSet = grp;
+    }
+  }
+
+  if (bestSet && bestSet.length === 5) {
+    const orderedCols = [...bestSet].sort((a, b) => a.x - b.x);
+    return {
+      cols: orderedCols,
+      isCompleteFiveCols: true,
+      anchorMode: "marker-5col"
+    };
+  }
+
+  // Fallback: interpolate A..E columns from partial column markers or row marker offset
+  const pool = (bestSet && bestSet.length >= 2)
+    ? [...bestSet].sort((a, b) => a.x - b.x)
+    : allColMarkers.filter(c => c.x > rowMarker.x).sort((a, b) => a.x - b.x).slice(0, 5);
+
+  let firstX, step;
+  if (pool.length >= 2) {
+    const span = Math.max(36, pool[pool.length - 1].x - pool[0].x);
+    step = span / Math.max(1, pool.length - 1);
+    firstX = pool[0].x;
+    if (pool.length < 5) {
+      step = Math.max(12, span / 4);
+    }
+  } else if (pool.length === 1) {
+    step = Math.max(14, w * 0.055);
+    firstX = pool[0].x;
+  } else {
+    firstX = rowMarker.x + Math.max(26, w * 0.045);
+    step = Math.max(14, w * 0.055);
+  }
+
+  const synthesizedCols = CHOICES.map((_, idx) => ({
+    x: firstX + idx * step,
+    y: rowMarker.y,
+    synthesized: true
+  }));
 
   return {
-    questionRows,
-    rowMarkers: uniqueRows,
-    colMarkers: uniqueCols,
-    detectedCandidateCount: uniqueRows.length + uniqueCols.length
+    cols: synthesizedCols,
+    isCompleteFiveCols: false,
+    anchorMode: pool.length > 0 ? "marker-interpolated" : "row-marker-fallback"
   };
 }
 
 function detectDynamicBubblesAndRows(warpedCanvas, expectedItemCount) {
-  const markerResult = detectRowAndColumnMarkers(warpedCanvas, expectedItemCount);
-  if (markerResult.questionRows.length > 0) {
+  const w = warpedCanvas.width;
+  const h = warpedCanvas.height;
+
+  // Step 1: Recognize row markers (left horizontal bars) and column markers (A-E vertical bars) first
+  const { rowMarkers, colMarkers } = extractMarkersFromWarpedCanvas(warpedCanvas);
+  const colSets = groupColumnMarkersIntoSets(colMarkers, w);
+
+  if (rowMarkers.length > 0) {
+    const questionRows = [];
+    const rowsToBuild = Math.min(expectedItemCount || rowMarkers.length, rowMarkers.length);
+
+    for (let idx = 0; idx < rowsToBuild; idx++) {
+      const rMark = rowMarkers[idx];
+      const qNum = idx + 1;
+      const colAnchor = buildFiveColumnAnchorsForRow(rMark, colSets, colMarkers, w);
+      const colSpan = Math.max(32, colAnchor.cols[4].x - colAnchor.cols[0].x);
+      const step = colSpan / 4;
+      const r = Math.max(6.5, Math.min(14, step * 0.35));
+
+      const choices = CHOICES.map((letter, cIdx) => {
+        const cx = colAnchor.cols[cIdx].x;
+        const cy = rMark.y;
+        return {
+          question: qNum,
+          letter,
+          choiceIndex: cIdx,
+          cx,
+          cy,
+          r,
+          interiorR: Math.max(3.0, r * 0.46),
+          ringInnerR: r * 0.88,
+          ringOuterR: r * 1.28,
+          rowMarker: rMark,
+          colMarker: colAnchor.cols[cIdx],
+          markerMatched: colAnchor.isCompleteFiveCols && !colAnchor.cols[cIdx].synthesized
+        };
+      });
+
+      questionRows.push({
+        questionNumber: qNum,
+        yCenter: rMark.y,
+        rowMarker: rMark,
+        colMarkers: colAnchor.cols,
+        hasFiveCols: colAnchor.isCompleteFiveCols,
+        anchorMode: colAnchor.anchorMode,
+        boundingBox: {
+          x: Math.round(choices[0].cx - r),
+          y: Math.round(rMark.y - r),
+          width: Math.round((choices[4].cx + r) - (choices[0].cx - r)),
+          height: Math.round(r * 2)
+        },
+        detectedBubbleCount: colAnchor.isCompleteFiveCols ? 5 : colSets.reduce((s, g) => Math.max(s, g.length), 0),
+        choices
+      });
+    }
+
     return {
-      ...markerResult,
-      source: "row-col-markers"
+      questionRows,
+      rowMarkers,
+      colMarkers,
+      detectedCandidateCount: rowMarkers.length + colMarkers.length,
+      source: "marker-anchored-grid"
     };
   }
 
-  const w = warpedCanvas.width;
-  const h = warpedCanvas.height;
+  // Fallback only if no row markers are visible in the frame
   const rawBlobs = [];
-
   if (isOpenCvReady()) {
     const src = cv.imread(warpedCanvas);
     const gray = new cv.Mat();
@@ -1052,6 +1197,7 @@ function detectDynamicBubblesAndRows(warpedCanvas, expectedItemCount) {
         questionNumber: qCounter++,
         yCenter: avgY,
         hasFiveCols: grp.length === 5,
+        anchorMode: "bubble-contour-fallback",
         boundingBox: {
           x: Math.round(choices[0].cx - avgR),
           y: Math.round(avgY - avgR),
@@ -1066,8 +1212,8 @@ function detectDynamicBubblesAndRows(warpedCanvas, expectedItemCount) {
 
   return {
     questionRows,
-    rowMarkers: markerResult.rowMarkers,
-    colMarkers: markerResult.colMarkers,
+    rowMarkers,
+    colMarkers,
     detectedCandidateCount: rawBlobs.length,
     source: "bubble-contours"
   };
@@ -1178,7 +1324,8 @@ function extractFrameDetectionData(originalCanvas, warpedCanvas, warpQuad, paper
   const imgData = ctx.getImageData(0, 0, w, h).data;
   const luma = buildAdaptiveLuma(imgData, w, h);
 
-  const sensitivity = Math.max(25, Math.min(90, parseInt(document.getElementById("contrastInput").value, 10) || 48));
+  const contrastEl = document.getElementById("contrastInput");
+  const sensitivity = Math.max(25, Math.min(90, parseInt(contrastEl ? contrastEl.value : "48", 10) || 48));
   const shadeDeltaReq = Math.max(16, sensitivity * 0.56);
   const minFillDensityReq = Math.max(0.24, Math.min(0.62, 0.72 - sensitivity * 0.0045));
   const darkPixelCutoff = Math.max(110, 215 - sensitivity * 0.8);
@@ -1192,7 +1339,7 @@ function extractFrameDetectionData(originalCanvas, warpedCanvas, warpQuad, paper
 
   for (let q = 1; q <= expectedItems; q++) {
     const foundRow = rowByQ.get(q);
-    const lowConfidenceRow = !foundRow || foundRow.detectedBubbleCount < 4;
+    const lowConfidenceRow = !foundRow || !foundRow.rowMarker || !foundRow.hasFiveCols;
 
     const baseChoices = foundRow
       ? foundRow.choices
@@ -1320,6 +1467,8 @@ function extractFrameDetectionData(originalCanvas, warpedCanvas, warpQuad, paper
 function validateDetectionModel(model, originalCanvas) {
   const flags = [];
   if (!model.quadValid) flags.push("FOUR_CORNER_ALIGNMENT_UNCERTAIN");
+  if (!model.rowMarkers || model.rowMarkers.length === 0) flags.push("ROW_MARKERS_NOT_FOUND");
+  if (!model.colMarkers || model.colMarkers.length < 5) flags.push("COLUMN_MARKERS_INCOMPLETE");
   if (!model.paperBoundary && originalCanvas) flags.push("PAPER_BOUNDARY_ESTIMATED");
   if (model.expectedItems > 0 && model.detectedRowsCount < Math.max(1, Math.floor(model.expectedItems * 0.5))) {
     flags.push("LOW_ROW_DETECTION_CONFIDENCE");
@@ -1333,6 +1482,7 @@ function validateDetectionModel(model, originalCanvas) {
 /* ==================== OVERLAY RENDERING FROM DETECTION MODEL ==================== */
 function renderOverlaysFromModel(model, warpedCanvas) {
   const canvas = document.getElementById("scanCanvas");
+  if (!canvas || !warpedCanvas) return;
   canvas.width = warpedCanvas.width;
   canvas.height = warpedCanvas.height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -1408,9 +1558,14 @@ function applyDetectionModelToForm(model, keyObj) {
   }
 
   const unansweredCount = Math.max(0, keyObj.numItems - model.validCount - model.mistakeCount);
-  document.getElementById("scanStatus").innerText =
-    `[${model.engine} • ${model.detectionSource}] Rows: ${model.detectedRowsCount}/${keyObj.numItems} • ` +
-    `${model.validCount} shaded (green) • ${unansweredCount} unanswered • ${model.mistakeCount} multi-shaded (red) • ${reviewItems.size} review flagged.`;
+  const statusEl = document.getElementById("scanStatus");
+  if (statusEl) {
+    const rmCount = (model.rowMarkers || []).length;
+    const cmCount = (model.colMarkers || []).length;
+    statusEl.innerText =
+      `[${model.engine} • ${model.detectionSource}] Markers: ${rmCount} row / ${cmCount} col • Rows: ${model.detectedRowsCount}/${keyObj.numItems} • ` +
+      `${model.validCount} shaded (green) • ${unansweredCount} unanswered • ${model.mistakeCount} multi-shaded (red) • ${reviewItems.size} review flagged.`;
+  }
 }
 
 function rescanCapturedImage() {
@@ -1483,10 +1638,14 @@ function stopCamera() {
   if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
   alignedStreak = 0;
   clearLiveOverlay();
-  document.getElementById("manualSnapBtn").disabled = true;
-  document.getElementById("rearmAutoBtn").disabled = true;
-  document.getElementById("stopCamBtn").disabled = true;
-  document.getElementById("autoBadge").innerText = "Camera stopped";
+  const snapBtn = document.getElementById("manualSnapBtn");
+  const rearmBtn = document.getElementById("rearmAutoBtn");
+  const stopBtn = document.getElementById("stopCamBtn");
+  const badge = document.getElementById("autoBadge");
+  if (snapBtn) snapBtn.disabled = true;
+  if (rearmBtn) rearmBtn.disabled = true;
+  if (stopBtn) stopBtn.disabled = true;
+  if (badge) badge.innerText = "Camera stopped";
 }
 
 function clearLiveOverlay() {
@@ -1705,12 +1864,14 @@ function captureManualFallback() {
 }
 
 function showManualFallbackEditor() {
-  document.getElementById("manualFallbackSection").classList.remove("hidden");
+  const sec = document.getElementById("manualFallbackSection");
+  if (sec) sec.classList.remove("hidden");
   renderManualQuadCanvas();
 }
 
 function hideManualFallback() {
-  document.getElementById("manualFallbackSection").classList.add("hidden");
+  const sec = document.getElementById("manualFallbackSection");
+  if (sec) sec.classList.add("hidden");
 }
 
 function renderManualQuadCanvas() {
@@ -1926,6 +2087,18 @@ function renderDiagnosticReport(keyObj, model) {
     const gCtx = gridCanvas.getContext("2d");
     gCtx.drawImage(capturedWarpedCanvas, 0, 0);
 
+    // Highlight detected row markers (cyan) and column markers (purple)
+    (model.rowMarkers || []).forEach(rm => {
+      gCtx.strokeStyle = "#06b6d4";
+      gCtx.lineWidth = 1.6;
+      gCtx.strokeRect(rm.x - rm.width / 2, rm.y - rm.height / 2, rm.width, rm.height);
+    });
+    (model.colMarkers || []).forEach(cm => {
+      gCtx.strokeStyle = "#a855f7";
+      gCtx.lineWidth = 1.6;
+      gCtx.strokeRect(cm.x - cm.width / 2, cm.y - cm.height / 2, cm.width, cm.height);
+    });
+
     for (const row of model.questionRows) {
       if (row.boundingBox) {
         gCtx.strokeStyle = row.needsManualReview ? "rgba(217, 119, 6, 0.55)" : "rgba(100, 116, 139, 0.35)";
@@ -1990,6 +2163,7 @@ function computeLocalScore(keyObj, answers) {
 function renderSavedScores() {
   const box = document.getElementById("savedScoresBox");
   const countEl = document.getElementById("savedScoresCount");
+  if (!box) return;
   if (countEl) countEl.innerText = savedScores.length;
   if (!savedScores.length) {
     box.innerHTML = "No scores recorded yet.";
@@ -2162,6 +2336,7 @@ async function initScannerPage() {
   updateNetworkIndicator();
   loadLocalStore();
   renderSubjectDropdown();
+  consumeSelectedKeyFromBuilder();
   renderSavedScores();
   initManualQuadDragHandlers();
 
@@ -2172,7 +2347,7 @@ async function initScannerPage() {
     const prevSubj = document.getElementById("subjectSelect").value;
     const prevKey = document.getElementById("keySelect").value;
     renderSubjectDropdown();
-    if (prevSubj && Array.from(document.getElementById("subjectSelect").options).some(o => o.value === prevSubj)) {
+    if (!consumeSelectedKeyFromBuilder() && prevSubj && Array.from(document.getElementById("subjectSelect").options).some(o => o.value === prevSubj)) {
       document.getElementById("subjectSelect").value = prevSubj;
       onSubjectChange();
       if (prevKey && Array.from(document.getElementById("keySelect").options).some(o => o.value === prevKey)) {
